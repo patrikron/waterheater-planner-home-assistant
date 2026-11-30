@@ -23,8 +23,70 @@
     "price_low": 1.0
   },
   "attributes": {
-    "sensor.epl_arsenal": ["state", "league", "league_name", "date", "kickoff_in", "event_id", "venue", "location", "tv_network", "team_name", "team_abbr", "team_homeaway", "team_score", "team_record", "team_colors", "team_winner", "opponent_name", "opponent_abbr", "opponent_score", "opponent_record", "opponent_colors", "opponent_winner", "clock", "last_play", "team_shots_on_target", "team_total_shots", "opponent_shots_on_target", "opponent_total_shots", "team_win_probability", "opponent_win_probability"],
-    "sensor.cl_arsenal": ["state", "league", "league_name", "date", "kickoff_in", "event_id", "venue", "location", "tv_network", "team_name", "team_abbr", "team_homeaway", "team_score", "team_record", "team_colors", "team_winner", "opponent_name", "opponent_abbr", "opponent_score", "opponent_record", "opponent_colors", "opponent_winner", "clock", "last_play", "team_shots_on_target", "team_total_shots", "opponent_shots_on_target", "opponent_total_shots", "team_win_probability", "opponent_win_probability"],
+    "sensor.epl_arsenal": [
+      "state",
+      "league",
+      "league_name",
+      "date",
+      "kickoff_in",
+      "event_id",
+      "venue",
+      "location",
+      "tv_network",
+      "team_name",
+      "team_abbr",
+      "team_homeaway",
+      "team_score",
+      "team_record",
+      "team_colors",
+      "team_winner",
+      "opponent_name",
+      "opponent_abbr",
+      "opponent_score",
+      "opponent_record",
+      "opponent_colors",
+      "opponent_winner",
+      "clock",
+      "last_play",
+      "team_shots_on_target",
+      "team_total_shots",
+      "opponent_shots_on_target",
+      "opponent_total_shots",
+      "team_win_probability",
+      "opponent_win_probability"
+    ],
+    "sensor.cl_arsenal": [
+      "state",
+      "league",
+      "league_name",
+      "date",
+      "kickoff_in",
+      "event_id",
+      "venue",
+      "location",
+      "tv_network",
+      "team_name",
+      "team_abbr",
+      "team_homeaway",
+      "team_score",
+      "team_record",
+      "team_colors",
+      "team_winner",
+      "opponent_name",
+      "opponent_abbr",
+      "opponent_score",
+      "opponent_record",
+      "opponent_colors",
+      "opponent_winner",
+      "clock",
+      "last_play",
+      "team_shots_on_target",
+      "team_total_shots",
+      "opponent_shots_on_target",
+      "opponent_total_shots",
+      "team_win_probability",
+      "opponent_win_probability"
+    ],
     "sensor.varmvattenberedare_status": [
       "temperature",
       "target_temperature",
@@ -912,7 +974,8 @@
       "controls": true,
       "locks": [
         "lock.aqara_smart_lock_u200",
-        "lock.front_door_lock"
+        "lock.front_door_lock",
+        "lock.garage_aqara_smart_lock_verkstad"
       ],
       "allow_unlock": true,
       "markers": [
@@ -929,6 +992,14 @@
           "name": "Garagedörren",
           "pos": [
             82.8,
+            51.5
+          ]
+               },
+        {
+          "entity": "lock.garage_aqara_smart_lock_verkstad",
+          "name": "Verkstaden",
+          "pos": [
+            89.5,
             51.5
           ]
         }
@@ -955,6 +1026,10 @@
         {
           "entity": "lock.front_door_lock",
           "name": "Garagedörren"
+        },
+        {
+          "entity": "lock.garage_aqara_smart_lock_verkstad",
+          "name": "Verkstaden"
         }
       ]
     },
@@ -963,7 +1038,8 @@
       "toggles": [
         "light.shellydimmer_d3e607",
         "light.shellydimmer2_24d7ebe47fe7",
-        "light.0x14b457fffe266d78",
+        "light.adventsljusstake_kok",
+        "light.adventsljusstake_koksbord",
         "light.wled",
         "light.shelly1_bcddc277bfd3",
         "light.takflakt_main_light",
@@ -971,6 +1047,7 @@
         "light.0x84ba20fffea3881d",
         "light.wled_2",
         "light.0x086bd7fffe219043",
+        "switch.sonoff_2",
         "light.0x14b457fffe4a61c1",
         "light.shelly1minig4_7c2c67704ac8",
         "light.0x94deb8fffecaebdb",
@@ -985,6 +1062,7 @@
         "light.0x680ae2fffef0694f",
         "light.shelly1minig4_ccba97d73918",
         "light.0x086bd7fffe09537b",
+        "light.kontor_lilla_fonster",
         "light.0x680ae2fffe628580",
         "light.0x842e14fffe01f6ae",
         "light.yeelight",
@@ -997,6 +1075,8 @@
         "light.shelly1minig4_ccba97c898f4",
         "light.shelly1pm_8caab505faf2",
         "light.shelly_shdm_1_d0b28d",
+        "switch.0xa4c1387cf86503ed",
+        "switch.0x0015bc002f0043ff",
         "light.ute_spottar",
         "light.0x000b57fffec87452",
         "light.0x14b457fffe6caf0d",
@@ -1027,8 +1107,12 @@
               "name": "Köksbord"
             },
             {
-              "entity": "light.0x14b457fffe266d78",
-              "name": "Kök fönster"
+              "entity": "light.adventsljusstake_kok",
+              "name": "Adventsljusstake"
+            },
+            {
+              "entity": "light.adventsljusstake_koksbord",
+              "name": "Adventsljusstake köksbord"
             },
             {
               "entity": "light.wled",
@@ -1062,7 +1146,11 @@
             },
             {
               "entity": "light.0x086bd7fffe219043",
-              "name": "Fönster"
+              "name": "Advent höger"
+            },
+            {
+              "entity": "switch.sonoff_2",
+              "name": "Advent vänster"
             },
             {
               "entity": "light.0x14b457fffe4a61c1",
@@ -1111,6 +1199,10 @@
               "name": "Fönsterlampa"
             },
             {
+              "entity": "light.0x680ae2fffe628580",
+              "name": "Fönster"
+            },
+            {
               "entity": "light.0xd0cf5efffeda4cc4",
               "name": "Fotbollslampa"
             },
@@ -1151,7 +1243,7 @@
               "name": "Stora fönster"
             },
             {
-              "entity": "light.0x680ae2fffe628580",
+              "entity": "light.kontor_lilla_fonster",
               "name": "Lilla fönster"
             },
             {
@@ -1201,6 +1293,14 @@
             {
               "entity": "light.shelly_shdm_1_d0b28d",
               "name": "Spottar"
+            },
+            {
+              "entity": "switch.0xa4c1387cf86503ed",
+              "name": "Jul ute 1"
+            },
+            {
+              "entity": "switch.0x0015bc002f0043ff",
+              "name": "Jul ute 2"
             }
           ]
         },
@@ -2366,7 +2466,16 @@
       "now": "sensor.netatmo_station_regnmatare_rain",
       "battery": "sensor.netatmo_station_regnmatare_battery_percent"
     },
-    "people": [{"entity": "person.patrik_2", "name": "Patrik"}, {"entity": "person.helena_2", "name": "Helena"}],
+    "people": [
+      {
+        "entity": "person.patrik_2",
+        "name": "Patrik"
+      },
+      {
+        "entity": "person.helena_2",
+        "name": "Helena"
+      }
+    ],
     "mail": {
       "delivery": "sensor.postnord_delivery_62275",
       "opened": "sensor.brevlada_oppnats_idag"
@@ -3169,7 +3278,20 @@
         "color": "gold"
       }
     ],
-    "sports": {"name": "Arsenal", "color": "red", "sensors": [{"entity": "sensor.epl_arsenal", "label": "Premier League"}, {"entity": "sensor.cl_arsenal", "label": "Champions League"}]},
+    "sports": {
+      "name": "Arsenal",
+      "color": "red",
+      "sensors": [
+        {
+          "entity": "sensor.epl_arsenal",
+          "label": "Premier League"
+        },
+        {
+          "entity": "sensor.cl_arsenal",
+          "label": "Champions League"
+        }
+      ]
+    },
     "bins": {
       "calendar": "calendar.gemensam",
       "days": 45,

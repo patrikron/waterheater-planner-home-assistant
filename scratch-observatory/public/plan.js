@@ -4,7 +4,7 @@
 (() => {
   'use strict';
   const VERSION = '0.33.0';
-  const PLAN_V = 2; // version 2: nya fasta punkter (tvättmaskin, takfläkt, varmvattenberedare, lås, sidogaragedörr, förråd)
+  const PLAN_V = 3; // version 2: nya fasta punkter (tvättmaskin, takfläkt, varmvattenberedare, lås, sidogaragedörr, förråd); 3: verkstadslåset
   const H = () => window.ObsHouse || {};
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const nf = (v, d = 1) => v == null || !Number.isFinite(+v) ? '–' : (+v).toLocaleString('sv-SE', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -110,7 +110,7 @@
   }
   // Fasta platser: dörrarna sitter i sina öppningar, låsen vid sina dörrar och apparaterna vid sina symboler
   const FIXED = { door: { 'Ytterdörr': [615, 662], 'Altan': [556, 300], 'Tvätt': [524, 184], 'Sidogarage': [1016, 836] }, temp: { 'Förråd': [1208, 702] },
-    lock: { 'lock.aqara_smart_lock_u200': [636, 634], 'lock.front_door_lock': [1016, 866] } };
+    lock: { 'lock.aqara_smart_lock_u200': [636, 634], 'lock.front_door_lock': [1016, 866], 'lock.garage_aqara_smart_lock_verkstad': [1095, 800] } };
   const KIND_SPOT = { hp: [800, 346], stove: [719, 488], fan: [792, 470], washer: [494, 154], vvb: [664, 604] };
   const NEW_V2 = ['fan', 'washer', 'vvb', 'lock'];
   function fixedSpots() {
@@ -125,6 +125,9 @@
   function migrate(m, v) {
     if (v >= PLAN_V) return m;
     const out = { ...m }, fx = fixedSpots(), old = P(751, 340);
+    // 3: nya lås (verkstaden) får sin plats även i en sparad ritning
+    for (const x of catalog || []) if (x.kind === 'lock' && !out[x.entity] && fx[x.entity]) out[x.entity] = fx[x.entity];
+    if (v >= 2) return out;
     for (const x of catalog || []) {
       const f = fx[x.entity]; if (!f) continue;
       const isNew = NEW_V2.includes(x.kind) || (x.kind === 'door' && x.name === 'Sidogarage') || (x.kind === 'temp' && x.name === 'Förråd');
