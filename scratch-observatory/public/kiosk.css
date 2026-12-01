@@ -264,3 +264,7 @@ body.menu-icons .kmenu button{padding:0 14px}
 .kcal .kkid{display:flex;align-items:center;gap:7px;min-width:0}
 .kcal .kkid svg{flex:none;width:18px;height:18px;fill:none;stroke:var(--gold);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .kcal .kkid b{color:var(--text);font-weight:600}
+/* 0.64: kalenderlistan går att scrolla med fingret */
+.kcal .kdays{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.kcal .kdays::-webkit-scrollbar{display:none}
+.kcal .kdays::after{position:sticky;display:block;bottom:0;margin-top:-46px}

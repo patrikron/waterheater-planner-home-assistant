@@ -281,7 +281,15 @@
         html += '</div>';
       }
     }
+    const prev = kcal.querySelector('.kdays'), top = prev ? prev.scrollTop : 0;
     kcal.innerHTML = html + `</div><div class="kfoot" id="kfoot">${(lastPeople = peopleHtml())}</div>`;
+    const kd = kcal.querySelector('.kdays'); if (kd) { kd.scrollTop = top; kd.addEventListener('scroll', calScrolled, { passive: true }); }
+  }
+  // Kalenderlistan går att dra/scrolla; ett tryck utan att dra öppnar månadsvyn. Efter en minut utan rörelse hoppar den tillbaka upp.
+  let calScrollAt = 0, calBack = 0;
+  function calScrolled(e) {
+    calScrollAt = Date.now(); clearTimeout(calBack);
+    const el = e.currentTarget; calBack = setTimeout(() => { if (el.isConnected) el.scrollTo({ top: 0, behavior: 'smooth' }); }, 60000);
   }
   async function loadCal() {
     try { const r = await fetch('api/calendar', { cache: 'no-store' }); if (!r.ok) throw new Error(r.statusText); cal = await r.json(); calErr = null; }
@@ -368,7 +376,7 @@
       if (day) { monSel = day.dataset.mday; return renderMonth(); }
       return;
     }
-    if (kcal && e.target.closest('#kcal .kdays')) openMonth();
+    if (kcal && e.target.closest('#kcal .kdays') && Date.now() - calScrollAt > 250) openMonth();
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && mon && !mon.hidden) closeMonth(); });
 
