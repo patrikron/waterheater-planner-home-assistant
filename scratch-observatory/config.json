@@ -2476,6 +2476,11 @@
         "name": "Helena"
       }
     ],
+    "kids_today": [
+      { "days": [1], "who": "Ludvig", "text": "Gympa, börjar 08:20" },
+      { "days": [2], "who": "Oliver", "text": "Gympa, börjar 08:20" },
+      { "days": [3], "who": "Oliver och Ludvig", "text": "Gympa" }
+    ],
     "mail": {
       "delivery": "sensor.postnord_delivery_62275",
       "opened": "sensor.brevlada_oppnats_idag"

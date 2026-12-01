@@ -203,7 +203,7 @@
   }
   function postHtml() { return postRow(); }
   function postRow() {
-    const H = window.ObsHouse, C = H && H.cfg && H.cfg(), M = C && C.mail; if (!M) return binsHtml();
+    const H = window.ObsHouse, C = H && H.cfg && H.cfg(), M = C && C.mail; if (!M) return binsHtml() + kidsHtml();
     const d = H.st(M.delivery), o = H.st(M.opened);
     let post = '';
     if (d && d.attributes && d.attributes.next_delivery) {
@@ -215,7 +215,15 @@
     // Brevlådan: bara ikon och antal öppningar idag, längst till höger på samma rad
     const n = o ? parseInt(o.state, 10) : NaN;
     const box = Number.isFinite(n) ? `<span class="kbox${n > 0 ? ' opened' : ''}" title="Brevlådan öppnad ${n} ${n === 1 ? 'gång' : 'gånger'} idag">${BOX_SVG}<b>${n}</b></span>` : '';
-    return (post || box ? `<div class="kprow">${post || '<span></span>'}${box}</div>` : '') + binsHtml();
+    return (post || box ? `<div class="kprow">${post || '<span></span>'}${box}</div>` : '') + binsHtml() + kidsHtml();
+  }
+  // Barnen idag: fasta veckodagar ur config house.kids_today, visas bara samma dag (inte i kalendern framåt)
+  const KID_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="6" r="2.6"/><path d="M8 21l1.5-6.5L7 11l5-2 5 2-2.5 3.5L16 21M12 9v5"/></svg>';
+  function kidsHtml() {
+    const H = window.ObsHouse, C = H && H.cfg && H.cfg(), K = C && C.kids_today; if (!Array.isArray(K)) return '';
+    const wd = new Date().getDay() || 7; // 1 = måndag … 7 = söndag
+    const rows = K.filter(k => Array.isArray(k.days) && k.days.includes(wd));
+    return rows.length ? `<div class="kkids">${rows.map(k => `<span class="kkid">${KID_SVG}<span><b>${esc(k.who || '')}</b>${k.who && k.text ? ' · ' : ''}${esc(k.text || '')}</span></span>`).join('')}</div>` : '';
   }
   // Soptunnor: dagar kvar till nästa tömning, på en rad under posten (från kalendern)
   const BIN_SVG = '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>';
