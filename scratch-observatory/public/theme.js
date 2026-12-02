@@ -38,7 +38,10 @@
     if (meta) meta.setAttribute('content', (t && t.vars && t.vars.bg) || '#0d100e');
     current = t ? t.id : 'standard';
   }
-  var current = 'standard';
+  var current = 'standard', touched = false;
+  function ssGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+  function ssSet(k, v) { try { sessionStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  ['pointerdown', 'touchstart', 'wheel', 'scroll'].forEach(function (t) { window.addEventListener(t, function () { touched = true; }, { passive: true, once: true }); });
   try { var c = JSON.parse(get(CACHE) || 'null'); if (c) apply(c); } catch (e) {}
 
   var listP = null;
@@ -60,9 +63,10 @@
     apply(t);
     set(CACHE, t ? JSON.stringify(t) : null);
     // Diagrammen läser färgerna när de ritas; om temat ändrades vid första besöket laddas sidan om en gång
-    if (!quiet && before !== current && document.readyState === 'complete' && !sessionStorage.getItem('obs-theme-reloaded')) {
-      try { sessionStorage.setItem('obs-theme-reloaded', '1'); } catch (e) {}
-      location.reload();
+    // Bara om webbläsaren kan spara (annars blev det en omladdning i loop, t.ex. i privat läge/inbäddad vy)
+    // och bara om man inte har hunnit scrolla eller trycka, så att sidan aldrig hoppar upp under fingret.
+    if (!quiet && before !== current && document.readyState === 'complete' && !touched && (window.scrollY || 0) < 5 && get(CACHE) && !ssGet('obs-theme-reloaded')) {
+      if (ssSet('obs-theme-reloaded', '1') && ssGet('obs-theme-reloaded') === '1') location.reload();
     }
   }
   list().then(sync).catch(function () {});
