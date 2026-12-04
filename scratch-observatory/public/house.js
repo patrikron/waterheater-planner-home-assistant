@@ -4,7 +4,7 @@
   'use strict';
   // Temafärg från CSS-variabel (temat sätts av theme.js)
   const TC = n => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim() || '#888';
-  const VERSION = '0.64.1';
+  const VERSION = '0.64.2';
   const $ = id => document.getElementById(id);
   const stage = $('stage'), boxesEl = $('boxes'), hot = $('hot'), wires = $('wires'), handles = $('handles');
   const SVGNS = 'http://www.w3.org/2000/svg';
@@ -653,19 +653,33 @@
       el.style.top = Math.max(0, Math.min(b.y, maxTop)) + '%';
     }
   }
+  // Mobilen (iPhone): när en ruta ritades om hoppade sidan upp till toppen. Rutor som inte ändrats
+  // rörs inte längre, och om sidan ändå hoppar när rutorna ritas om läggs den tillbaka där den var.
+  function keepScroll(y0) {
+    if (y0 < 150) return;
+    const fix = () => { if (y0 - window.scrollY > 150) window.scrollTo(0, y0); };
+    fix(); requestAnimationFrame(fix);
+  }
   function renderBoxes() {
+    const y0 = window.scrollY;
     for (const el of boxesEl.children) {
       const def = BOX[el.dataset.id], r = def.render();
       el._flow = r.flow || null;
-      el.hidden = !!r.hide && !editing;
-      if (r.custom) el.innerHTML = r.custom;
-      else el.innerHTML = `<div class="k">${esc(r.title || def.title)}</div><div class="v${r.vc ? ' ' + r.vc : ''}">${r.v}<small>${r.u}</small></div>${r.g || ''}${r.io ? ioRow(r.io) : `<div class="s">${esc(r.s || '')}</div>`}${r.s2 ? `<div class="s s2">${esc(r.s2)}</div>` : ''}` +
+      const hide = !!r.hide && !editing; if (el.hidden !== hide) el.hidden = hide;
+      let html;
+      if (r.custom) html = r.custom;
+      else html = `<div class="k">${esc(r.title || def.title)}</div><div class="v${r.vc ? ' ' + r.vc : ''}">${r.v}<small>${r.u}</small></div>${r.g || ''}${r.io ? ioRow(r.io) : `<div class="s">${esc(r.s || '')}</div>`}${r.s2 ? `<div class="s s2">${esc(r.s2)}</div>` : ''}` +
         (r.soc != null ? `<div class="soc"><span style="width:${Math.max(0, Math.min(100, r.soc))}%"></span></div>${r.socLabel === false ? '' : `<div class="s">EV6 ${Math.round(r.soc)} %</div>`}` : '');
       // Liten ikon framför rubriken; väderrutan får ikonen för aktuellt väder
-      const k = el.querySelector('.k'), id = el.dataset.id;
+      const id = el.dataset.id;
       const ic = id === 'vader' ? (st(cfg.outdoor) ? wxIcon(st(cfg.outdoor).state, 'bi wx') : '') : BOX_ICON[id];
+      if (html === el._html && ic === el._ic) continue;
+      el._html = html; el._ic = ic;
+      el.innerHTML = html;
+      const k = el.querySelector('.k');
       if (k && ic) k.insertAdjacentHTML('afterbegin', ic);
     }
+    keepScroll(y0);
     fitBoxes(); drawWires(); renderLocks(); renderTemps(); renderSmoke();
     window.dispatchEvent(new CustomEvent('obs-render'));
   }
