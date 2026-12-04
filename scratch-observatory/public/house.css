@@ -910,3 +910,9 @@ body:not(.kiosk) .pa{left:auto;right:max(20px,env(safe-area-inset-right));bottom
 .stage.wx-fog:not(.night) img{filter:brightness(.95) saturate(.55) contrast(.8)}
 .stage.crop .wxveil{right:auto;width:calc(100% / (1 - 2 * var(--crop)));left:calc(-100% * var(--crop) / (1 - 2 * var(--crop)))}
 .edit .wxfx{opacity:.35}
+/* 0.65: en temperaturgivare med historik */
+.ttile[data-tsel]{cursor:pointer}
+.ttile[data-tsel]:hover{border-color:var(--line2)}
+.drawer .t1r{margin:0 10px 8px 0}
+.drawer .t1all{font-size:12.5px}
+.tpin{cursor:pointer}

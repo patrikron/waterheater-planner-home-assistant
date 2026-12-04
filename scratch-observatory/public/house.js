@@ -4,7 +4,7 @@
   'use strict';
   // Temafärg från CSS-variabel (temat sätts av theme.js)
   const TC = n => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim() || '#888';
-  const VERSION = '0.64.2';
+  const VERSION = '0.65.0';
   const $ = id => document.getElementById(id);
   const stage = $('stage'), boxesEl = $('boxes'), hot = $('hot'), wires = $('wires'), handles = $('handles');
   const SVGNS = 'http://www.w3.org/2000/svg';
@@ -785,7 +785,7 @@
       el.style.left = ((pos[0] / 100 - c) / (1 - 2 * c) * 100) + '%'; el.style.top = pos[1] + '%';
     });
   }
-  stage.addEventListener('click', e => { if (!e.target.closest('.tpin')) return; e.stopPropagation(); openDrawer('temps'); });
+  stage.addEventListener('click', e => { const b = e.target.closest('.tpin'); if (!b) return; e.stopPropagation(); openTemp(b.dataset.tpin); });
   const lockPos = m => m && ((layout.locks && layout.locks[m.entity]) || m.pos);
   function placeLocks(sr) {
     const wrap = $('locks'), D = cfg.door; if (!wrap || !D) return;
@@ -1006,6 +1006,9 @@
     info: { eyebrow: 'Huset / säkerhet och luft', title: 'Hus', wide: true, rich: () => '', stats: () => [], charts: () => [], ctl: infoCtl },
     lights: { eyebrow: 'Styrning / belysning', title: 'Lampor', wide: true, rich: () => '', stats: () => [], charts: () => [], ctl: lightsCtl },
     kamin: { eyebrow: 'Vardagsrum / kamin', title: 'Kaminen', stats: () => [], rich: kaminRich, ctl: stoveCtl, charts: () => cfg.stove ? [[cfg.stove.temp, 'Temperatur vid utblåset', TC('orange'), 1, '°C']] : [] },
+    temp1: { eyebrow: 'Temperatur / historik', title: 'Temperatur', stats: t1Stats, ctl: t1Ctl,
+      charts: () => T1.temp ? [{ title: 'Temperatur', unit: '°C', div: 1, hours: T1.hours, series: [[T1.temp, T1.name, TC('orange')]] }]
+        .concat(T1.hum ? [{ title: 'Luftfuktighet', unit: '%', div: 1, hours: T1.hours, series: [[T1.hum, 'Fukt', TC('blue')]] }] : []) : [] },
     temps: { eyebrow: 'Inomhus och byggnader', title: 'Temperaturer', wide: true, rich: () => '', stats: () => [], ctl: tempsCtl,
       charts: () => { const cols = ['orange', 'blue', 'sage', 'gold', 'red', 'text']; return (cfg.temp_pins || []).length ? [{ title: 'Utvalda rum', unit: '°C', div: 1, series: cfg.temp_pins.map((m, i) => [m.temp, m.name, TC(cols[i % cols.length])]) }] : []; } },
     radiators: { eyebrow: 'Värme / element', title: 'Element och golvvärme', wide: true, rich: () => '', stats: () => [], charts: () => [], ctl: radsCtl, extra: () => '<a class="btn primary-link" href="element.html">Öppna elementsidan →</a>' },
@@ -1703,6 +1706,39 @@
   }
   // ---------- Alla temperaturer (grupperna från temperatursidan) ----------
   let TEMPS = null;
+  // En enskild temperaturgivare (tryck på en temperaturbubbla på bilden eller en ruta i Temperaturer)
+  const hLabel = h => !h || h === 24 ? 'senaste 24 h' : h === 72 ? 'senaste 3 dygnen' : h === 168 ? 'senaste veckan' : `senaste ${h} h`;
+  const T1 = { temp: null, hum: null, name: '', hours: 24, pts: null };
+  function findSensor(temp) {
+    for (const g of (TEMPS && TEMPS.groups) || []) for (const x of g.sensors) if (x.temp === temp) return x;
+    return null;
+  }
+  function openTemp(temp, hours) {
+    const pin = (cfg.temp_pins || []).find(m => m.temp === temp), x = findSensor(temp);
+    if (!pin && !x) return openDrawer('temps');
+    T1.temp = temp; T1.hum = (x && x.hum) || (pin && pin.hum) || null; T1.name = (pin && pin.name) || (x && x.name) || temp; T1.hours = hours || 24; T1.pts = null;
+    DRAWERS.temp1.title = T1.name;
+    if (!TEMPS && !hours) fetch('api/temps', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(t => { if (!t) return; TEMPS = t; const y = findSensor(temp); if (y && y.hum && !T1.hum && drawerOpen === 'temp1' && T1.temp === temp) openTemp(temp, T1.hours); }).catch(() => {});
+    openDrawer('temp1');
+  }
+  function t1Stats() {
+    const v = num(T1.temp), h = T1.hum ? num(T1.hum) : null, s = st(T1.temp);
+    const vals = (T1.pts || []).map(p => +p[1]).filter(Number.isFinite);
+    const out = [['Nu', v == null ? '–' : nf(v), '°C']];
+    if (h != null) out.push(['Fukt', String(Math.round(h)), '%']);
+    if (vals.length) out.push(['Lägst', nf(Math.min(...vals)), '°C'], ['Högst', nf(Math.max(...vals)), '°C'], ['Snitt', nf(vals.reduce((a, b) => a + b, 0) / vals.length), '°C']);
+    if (s && s.last_changed) out.push(['Ändrad', new Date(s.last_changed).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }), '']);
+    return out;
+  }
+  function t1Ctl() {
+    return `<div class="seg t1r">${[[24, '24 h'], [72, '3 dygn'], [168, '7 dygn']].map(([h, l]) => `<button type="button" data-t1h="${h}" aria-pressed="${T1.hours === h}">${l}</button>`).join('')}</div>`
+      + `<button type="button" class="btn t1all" data-t1all>Alla temperaturer →</button>`;
+  }
+  document.addEventListener('click', e => {
+    const h = e.target.closest('[data-t1h]'); if (h) { if (+h.dataset.t1h !== T1.hours) openTemp(T1.temp, +h.dataset.t1h); return; }
+    if (e.target.closest('[data-t1all]')) return openDrawer('temps');
+    const t = e.target.closest('[data-tsel]'); if (t) openTemp(t.dataset.tsel);
+  });
   function tempsCtl() {
     if (!TEMPS) { fetch('api/temps', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(t => { TEMPS = t || { groups: [] }; renderDrawerStats(); }).catch(() => {}); return '<p class="dnote">Hämtar …</p>'; }
     const pinned = new Set((cfg.temp_pins || []).map(m => m.temp));
@@ -1710,7 +1746,7 @@
       const vals = g.sensors.map(x => num(x.temp)).filter(v => v != null), avg = g.avg && vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
       const tiles = g.sensors.map(x => {
         const v = num(x.temp), h = x.hum ? num(x.hum) : null, hw = x.hum_warn && h != null && h >= x.hum_warn;
-        return `<div class="ttile${pinned.has(x.temp) ? ' pin' : ''}${v == null ? ' off' : ''}"><span>${esc(x.name)}</span><b>${v == null ? '–' : nf(v)}<small>°C</small></b><em class="${hw ? 'warn' : ''}">${h == null ? '' : Math.round(h) + ' % fukt'}</em></div>`;
+        return `<div class="ttile${pinned.has(x.temp) ? ' pin' : ''}${v == null ? ' off' : ''}" data-tsel="${esc(x.temp)}" role="button" tabindex="0"><span>${esc(x.name)}</span><b>${v == null ? '–' : nf(v)}<small>°C</small></b><em class="${hw ? 'warn' : ''}">${h == null ? '' : Math.round(h) + ' % fukt'}</em></div>`;
       }).join('');
       return `<div class="tgrp"><div class="eyebrow">${esc(g.title)}${avg != null ? ' · snitt ' + nf(avg) + ' °C' : ''}</div><div class="tgrid">${tiles}</div></div>`;
     }).join('');
@@ -1908,7 +1944,7 @@
     const body = $('drawer-charts');
     const charts = d.charts().map(c => Array.isArray(c) ? { title: c[1], unit: c[4], div: c[3], series: [[c[0], c[1], c[2]]] } : c);
     lastCtl = ''; lastAfter = ''; lastRich = null;
-    body.innerHTML = (d.ctl ? `<div id="dctl" class="dctl">${(lastCtl = d.ctl())}</div>` : '') + (d.extra ? d.extra() : '') + charts.map((c, i) => `<div class="dchart" id="dc${i}"><div class="eyebrow">${esc(c.title)} · senaste 24 h</div><div class="empty">Hämtar historik …</div></div>`).join('') +
+    body.innerHTML = (d.ctl ? `<div id="dctl" class="dctl">${(lastCtl = d.ctl())}</div>` : '') + (d.extra ? d.extra() : '') + charts.map((c, i) => `<div class="dchart" id="dc${i}"><div class="eyebrow">${esc(c.title)} · ${hLabel(c.hours)}</div><div class="empty">Hämtar historik …</div></div>`).join('') +
       (d.after ? `<div id="dafter">${(lastAfter = d.after())}</div>` : '') + (d.note ? `<p class="dnote">${esc(d.note)}</p>` : '');
     if (d.open) d.open();
     fxDrawer();
@@ -1916,7 +1952,7 @@
       const box = $('dc' + i);
       try {
         const res = await Promise.all(c.series.filter(x => x[0]).map(async ([eid, label, color, style]) => {
-          const r = await fetch(`api/history?entity=${encodeURIComponent(eid)}&hours=24`, { cache: 'no-store' });
+          const r = await fetch(`api/history?entity=${encodeURIComponent(eid)}&hours=${c.hours || 24}`, { cache: 'no-store' });
           if (!r.ok) throw new Error((await r.json()).error || r.statusText);
           return { label, color, style, points: (await r.json()).points };
         }));
@@ -1928,8 +1964,9 @@
         }
         // Grafen ritas fram först när rutan tonat in klart (Patrik 2026-11-20)
         const bi = +box.style.getPropertyValue('--i') || 0, dd = Math.max(0, Math.round(bi * 60 + 140 + 320 - (performance.now() - fxOpenAt)));
-        box.outerHTML = (res.length > 1 ? chartMulti(`${c.title} · senaste 24 h`, res, c.div, c.unit)
-          : chartBlock(`${c.title} · senaste 24 h`, res[0] && res[0].points, res[0] && res[0].color, c.div, c.unit)).replace('class="dchart"', `class="dchart" style="--dd:${dd}ms"`);
+        if (c.hours && id === 'temp1' && c.unit === '°C' && res[0]) { T1.pts = res[0].points; renderDrawerStats(); }
+        box.outerHTML = (res.length > 1 ? chartMulti(`${c.title} · ${hLabel(c.hours)}`, res, c.div, c.unit)
+          : chartBlock(`${c.title} · ${hLabel(c.hours)}`, res[0] && res[0].points, res[0] && res[0].color, c.div, c.unit)).replace('class="dchart"', `class="dchart" style="--dd:${dd}ms"`);
       } catch (e) { if (box.isConnected) box.querySelector('.empty').textContent = 'Kunde inte hämta historik (' + e.message + ').'; }
     });
   }
