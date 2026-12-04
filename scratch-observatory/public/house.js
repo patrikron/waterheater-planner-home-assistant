@@ -4,7 +4,7 @@
   'use strict';
   // Temafärg från CSS-variabel (temat sätts av theme.js)
   const TC = n => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim() || '#888';
-  const VERSION = '0.65.0';
+  const VERSION = '0.65.1';
   const $ = id => document.getElementById(id);
   const stage = $('stage'), boxesEl = $('boxes'), hot = $('hot'), wires = $('wires'), handles = $('handles');
   const SVGNS = 'http://www.w3.org/2000/svg';
@@ -785,7 +785,21 @@
       el.style.left = ((pos[0] / 100 - c) / (1 - 2 * c) * 100) + '%'; el.style.top = pos[1] + '%';
     });
   }
-  stage.addEventListener('click', e => { const b = e.target.closest('.tpin'); if (!b) return; e.stopPropagation(); openTemp(b.dataset.tpin); });
+  // tap a pin = all temperatures, hold (0.5 s) = history for that sensor
+  let pinHold = null, pinHeld = false;
+  const pinStop = () => { if (pinHold) { clearTimeout(pinHold.t); pinHold = null; } };
+  stage.addEventListener('pointerdown', e => {
+    const b = e.target.closest('.tpin'); if (!b) return;
+    pinStop(); pinHeld = false;
+    pinHold = { x: e.clientX, y: e.clientY, t: setTimeout(() => { pinHold = null; pinHeld = Date.now(); if (navigator.vibrate) try { navigator.vibrate(15); } catch {} openTemp(b.dataset.tpin); }, 500) };
+  });
+  stage.addEventListener('pointermove', e => { if (pinHold && Math.hypot(e.clientX - pinHold.x, e.clientY - pinHold.y) > 10) pinStop(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => stage.addEventListener(n, pinStop));
+  document.addEventListener('pointerup', () => { if (pinHeld) pinHeld = Date.now(); }, true);
+  stage.addEventListener('contextmenu', e => { if (e.target.closest('.tpin')) e.preventDefault(); });
+  stage.addEventListener('click', e => { const b = e.target.closest('.tpin'); if (!b) return; e.stopPropagation(); openDrawer('temps'); });
+  // swallow the click that follows a long press so it cannot hit the drawer behind the finger
+  document.addEventListener('click', e => { if (pinHeld && Date.now() - pinHeld < 800) { pinHeld = false; e.preventDefault(); e.stopPropagation(); } }, true);
   const lockPos = m => m && ((layout.locks && layout.locks[m.entity]) || m.pos);
   function placeLocks(sr) {
     const wrap = $('locks'), D = cfg.door; if (!wrap || !D) return;
