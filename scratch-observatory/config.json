@@ -904,7 +904,7 @@
     ]
   },
   "house": {
-    "battery": {"soc": "sensor.growatt_tl_x_xh_tl3_xh_battery_state_of_charge", "power": "sensor.growatt_tl_x_xh_tl3_xh_battery_power", "power_sign": 1, "temp": "sensor.growatt_tl_x_xh_tl3_xh_battery_temperature", "voltage": "sensor.growatt_tl_x_xh_tl3_xh_battery_voltage", "charged_today": "sensor.growatt_tl_x_xh_tl3_xh_batteri_laddat_idag", "used_today": "sensor.growatt_tl_x_xh_tl3_xh_batteri_anvant_idag", "min_soc": 10, "img_height": 17, "img_opacity": 0.55},
+    "battery": {"soc": "sensor.growatt_tl_x_xh_tl3_xh_battery_state_of_charge", "power": "sensor.growatt_tl_x_xh_tl3_xh_battery_power", "power_sign": 1, "temp": "sensor.growatt_tl_x_xh_tl3_xh_battery_temperature", "voltage": "sensor.growatt_tl_x_xh_tl3_xh_battery_voltage", "charged_today": "sensor.growatt_tl_x_xh_tl3_xh_batteri_laddat_idag", "used_today": "sensor.growatt_tl_x_xh_tl3_xh_batteri_anvant_idag", "min_soc": 10, "img_height": 10, "img_opacity": 0.55},
     "solar": "sensor.growatt_tl_x_xh_tl3_xh_pv_power",
     "solar_1": "sensor.growatt_tl_x_xh_tl3_xh_pv_power_1",
     "solar_2": "sensor.growatt_tl_x_xh_tl3_xh_pv_power_2",

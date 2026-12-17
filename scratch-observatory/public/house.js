@@ -772,7 +772,7 @@
     }
     const soc = num(B.soc), mode = battMode(battW());
     el.style.setProperty('--soc', soc == null ? 0 : Math.max(0, Math.min(100, soc)) / 100);
-    el.style.setProperty('--bh', (Number(B.img_height) || 17) + '%');
+    el.style.setProperty('--bh', (Number(B.img_height) || 10) + '%');
     el.style.setProperty('--bo', Number(B.img_opacity) || 0.55);
     el.classList.toggle('in', mode === 'in'); el.classList.toggle('out', mode === 'out');
     el.querySelector('.disp').textContent = soc == null ? '–' : Math.round(soc) + '%';

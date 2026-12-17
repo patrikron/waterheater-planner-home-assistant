@@ -920,7 +920,7 @@ body:not(.kiosk) .pa{left:auto;right:max(20px,env(safe-area-inset-right));bottom
 .tpin{cursor:pointer}
 
 /* 0.66: hembatteriet i förrådet, syns som genom väggen */
-.battimg{position:absolute;z-index:3;height:var(--bh,17%);aspect-ratio:185/520;transform:translate(-50%,2px);container-type:size;cursor:pointer;opacity:var(--bo,.5);transition:opacity .3s,filter .3s;filter:drop-shadow(0 0 6px rgba(0,0,0,.35)) saturate(.85)}
+.battimg{position:absolute;z-index:3;height:var(--bh,10%);aspect-ratio:185/520;transform:translate(-50%,2px);container-type:size;cursor:pointer;opacity:var(--bo,.5);transition:opacity .3s,filter .3s;filter:drop-shadow(0 0 6px rgba(0,0,0,.35)) saturate(.85)}
 .battimg:hover{opacity:min(1,calc(var(--bo,.5) + .3))}
 .battimg img{width:100%;height:100%;display:block;pointer-events:none;-webkit-user-drag:none;user-select:none}
 /* Laddnivån lyser upp batterimodulerna nerifrån (modulerna börjar ~21 % ner i bilden) */
