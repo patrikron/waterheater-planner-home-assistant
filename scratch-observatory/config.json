@@ -1077,7 +1077,7 @@
         "light.shelly1minig4_ccba97c898f4",
         "light.shelly1pm_8caab505faf2",
         "light.shelly_shdm_1_d0b28d",
-        "switch.0xa4c1387cf86503ed",
+        "switch.0x5c3aa2fffeed47d4",
         "switch.0x0015bc002f0043ff",
         "light.ute_spottar",
         "light.0x000b57fffec87452",
@@ -1301,7 +1301,7 @@
               "name": "Spottar"
             },
             {
-              "entity": "switch.0xa4c1387cf86503ed",
+              "entity": "switch.0x5c3aa2fffeed47d4",
               "name": "Jul ute 1"
             },
             {
