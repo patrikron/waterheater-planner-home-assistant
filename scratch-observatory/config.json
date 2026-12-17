@@ -904,6 +904,7 @@
     ]
   },
   "house": {
+    "battery": {"soc": "sensor.growatt_tl_x_xh_tl3_xh_battery_state_of_charge", "power": "sensor.growatt_tl_x_xh_tl3_xh_battery_power", "power_sign": 1, "temp": "sensor.growatt_tl_x_xh_tl3_xh_battery_temperature", "voltage": "sensor.growatt_tl_x_xh_tl3_xh_battery_voltage", "charged_today": "sensor.growatt_tl_x_xh_tl3_xh_batteri_laddat_idag", "used_today": "sensor.growatt_tl_x_xh_tl3_xh_batteri_anvant_idag", "min_soc": 10, "img_height": 17, "img_opacity": 0.55},
     "solar": "sensor.growatt_tl_x_xh_tl3_xh_pv_power",
     "solar_1": "sensor.growatt_tl_x_xh_tl3_xh_pv_power_1",
     "solar_2": "sensor.growatt_tl_x_xh_tl3_xh_pv_power_2",
@@ -994,7 +995,7 @@
             82.8,
             51.5
           ]
-               },
+        },
         {
           "entity": "lock.garage_aqara_smart_lock_verkstad",
           "name": "Verkstaden",
@@ -1050,6 +1051,7 @@
         "switch.sonoff_2",
         "light.0x14b457fffe4a61c1",
         "light.shelly1minig4_7c2c67704ac8",
+        "light.hall_taklampa_2",
         "light.0x94deb8fffecaebdb",
         "light.0x000d6ffffe62fe98",
         "light.shelly1minig4_ccba97c95510",
@@ -1164,7 +1166,11 @@
           "lights": [
             {
               "entity": "light.shelly1minig4_7c2c67704ac8",
-              "name": "Taklampa"
+              "name": "Taklampa 1"
+            },
+            {
+              "entity": "light.hall_taklampa_2",
+              "name": "Taklampa 2"
             },
             {
               "entity": "light.0x94deb8fffecaebdb",
@@ -2477,9 +2483,27 @@
       }
     ],
     "kids_today": [
-      { "days": [1], "who": "Ludvig", "text": "Gympa, börjar 08:20" },
-      { "days": [2], "who": "Oliver", "text": "Gympa, börjar 08:20" },
-      { "days": [3], "who": "Oliver och Ludvig", "text": "Gympa" }
+      {
+        "days": [
+          1
+        ],
+        "who": "Ludvig",
+        "text": "Gympa, börjar 08:20"
+      },
+      {
+        "days": [
+          2
+        ],
+        "who": "Oliver",
+        "text": "Gympa, börjar 08:20"
+      },
+      {
+        "days": [
+          3
+        ],
+        "who": "Oliver och Ludvig",
+        "text": "Gympa"
+      }
     ],
     "mail": {
       "delivery": "sensor.postnord_delivery_62275",

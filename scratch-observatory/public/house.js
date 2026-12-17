@@ -4,7 +4,7 @@
   'use strict';
   // Temafärg från CSS-variabel (temat sätts av theme.js)
   const TC = n => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim() || '#888';
-  const VERSION = '0.65.1';
+  const VERSION = '0.66.0';
   const $ = id => document.getElementById(id);
   const stage = $('stage'), boxesEl = $('boxes'), hot = $('hot'), wires = $('wires'), handles = $('handles');
   const SVGNS = 'http://www.w3.org/2000/svg';
@@ -26,6 +26,7 @@
       kostnad: { x: 54,   y: 72 },
       kamin:   { x: 45,   y: 18, anchor: [41.3, 28.6] }, // skorstenen, röken stiger härifrån
       match:   { x: 31.5, y: 73 }, // matchdag (Team Tracker), syns bara samma dag som matchen
+      batt:    { x: 66.5, y: 19, anchor: [70.5, 41] }, // hembatteriet i förrådet; punkten = överkanten på batteribilden som syns genom garageväggen
     },
     hotspots: {
       solar:    { points: [[30.7, 33.2], [55, 33.6], [61.4, 40], [45.7, 44], [35.5, 40]] },
@@ -56,6 +57,9 @@
   }
   const nf = (v, d = 1) => v == null ? '–' : v.toLocaleString('sv-SE', { minimumFractionDigits: d, maximumFractionDigits: d });
   const kw = w => w == null ? '–' : nf(Math.abs(w) / 1000, 2);
+  // Hembatteriet: positiv effekt = laddar (power_sign -1 vänder tecknet om sensorn räknar tvärtom)
+  const battW = () => { const B = cfg.battery, w = B ? num(B.power) : null; return w == null ? null : w * (B.power_sign === -1 ? -1 : 1); };
+  const battMode = w => w == null ? null : w > 40 ? 'in' : w < -40 ? 'out' : null;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const time = iso => iso ? new Date(iso).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }) : '–';
   function outdoorTemp() { const id = cfg.outdoor; return id && id.startsWith('weather.') ? num(id, 'temperature') : num(id); }
@@ -72,6 +76,7 @@
   // Linjeikoner för rutorna (färg från rubriken) och färgade väderikoner. Delas med kiosksidan via window.ObsIcons.
   const svgI = d => `<svg class="bi" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
   const BOX_ICON = {
+    batt: svgI('<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M10 2h4M9 9h6M9 13h6M9 17h6"/>'),
     match: svgI('<circle cx="12" cy="12" r="9"/><path d="M12 7l4 3-1.5 4.5h-5L8 10zM12 3v4M16 10l4.5-1.5M14.5 14.5l2.5 4M9.5 14.5 7 18.5M8 10 3.5 8.5"/>'),
     kamin: svgI('<path d="M12 3c1 3 4 4.5 4 9a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1.5-5 0-8z"/><path d="M5 21h14"/>'),
     nat: svgI('<path d="M12 2 7 22M12 2l5 20M8.6 15h6.8M9.8 9.5h4.4M5 6h14M6 11h12"/>'),
@@ -202,6 +207,14 @@
       const lbl = cs ? (CAR_STATE[cs.state] || cs.state) : (w > 50 ? 'Laddar' : 'Laddar inte');
       return { v: kw(w), u: 'kW', s: lbl, s2: kwh != null ? `Laddat ${nf(kwh)} kWh` : '',
         flow: w > 50 ? { cls: '', dir: 'in', w } : null };
+    } },
+    batt: { title: 'Batteri', drawer: 'battery', render() {
+      const B = cfg.battery; if (!B) return { hide: true, custom: '' };
+      const soc = num(B.soc), w = battW(), mode = battMode(w);
+      const lbl = mode === 'in' ? `Laddar ${kw(w)} kW` : mode === 'out' ? `Ger huset ${kw(w)} kW` : soc != null && soc <= (B.min_soc ?? 10) + 0.5 ? 'Vilar (lägsta nivå)' : 'Vilar';
+      const inn = num(B.charged_today), out = num(B.used_today);
+      return { v: soc == null ? '–' : Math.round(soc), u: '%', s: lbl, s2: inn != null || out != null ? `Idag in ${nf(inn)} · ut ${nf(out)} kWh` : '', soc, socLabel: false, vc: mode === 'in' ? 'saved' : '',
+        flow: mode ? { cls: mode === 'in' ? 'sol' : 'grid', dir: mode, w } : null };
     } },
     ev6: { title: 'EV6', drawer: 'car', render() {
       const soc = num(CARC.soc_kia || CARC.soc || cfg.ev_soc), range = num(CARC.range), chg = st(CARC.charging), plug = st(CARC.plug);
@@ -617,7 +630,8 @@
   // ---------- Rendera rutor ----------
   function buildBoxes() {
     boxesEl.innerHTML = '';
-    for (const id of ['nat', 'sol', 'hus', 'ftx', 'vv', 'vp', 'vader', 'ladd', 'ev6', 'elpris', 'kostnad', 'kamin', 'match']) {
+    for (const id of ['nat', 'sol', 'hus', 'ftx', 'vv', 'vp', 'vader', 'ladd', 'ev6', 'batt', 'elpris', 'kostnad', 'kamin', 'match']) {
+      if (id === 'batt' && !cfg.battery) continue;
       const el = document.createElement('div');
       el.className = 'box ' + (BOX[id].cls || '');
       el.dataset.id = id;
@@ -680,7 +694,7 @@
       if (k && ic) k.insertAdjacentHTML('afterbegin', ic);
     }
     keepScroll(y0);
-    fitBoxes(); drawWires(); renderLocks(); renderTemps(); renderSmoke();
+    fitBoxes(); drawWires(); renderLocks(); renderTemps(); renderSmoke(); renderBatt();
     window.dispatchEvent(new CustomEvent('obs-render'));
   }
 
@@ -744,6 +758,32 @@
       return `<button class="lockm ${cls}" data-lock="${esc(m.entity)}" data-state="${esc(state)}" title="${esc(m.name || '')}: ${esc(LOCK_L[state] || state)}" aria-label="${esc(m.name || 'Lås')}: ${esc(LOCK_L[state] || state)}">${state === 'locked' ? LOCK_SVG.locked : LOCK_SVG.unlocked}</button>`;
     }).join('');
     if (wrap._h !== html) { wrap.innerHTML = html; wrap._h = html; placeLocks(); }
+  }
+  // Hembatteriet står i förrådet: bilden ligger halvgenomskinlig på väggen, med överkanten mitt under batteriboxens punkt.
+  // Nivån lyser i bilden, och displayen visar laddnivån. Flyttas genom att dra punkten i Redigera layout.
+  function renderBatt() {
+    const B = cfg.battery; let el = $('battimg');
+    if (!B) { if (el) el.remove(); return; }
+    if (!el) {
+      el = document.createElement('div'); el.id = 'battimg'; el.className = 'battimg'; el.setAttribute('role', 'button'); el.tabIndex = -1;
+      el.innerHTML = `<img src="foto/batteri.png" alt="" draggable="false"><i class="lvl"></i><b class="disp"></b>`;
+      el.addEventListener('click', e => { if (editing) return; e.stopPropagation(); openDrawer('battery'); });
+      stage.appendChild(el);
+    }
+    const soc = num(B.soc), mode = battMode(battW());
+    el.style.setProperty('--soc', soc == null ? 0 : Math.max(0, Math.min(100, soc)) / 100);
+    el.style.setProperty('--bh', (Number(B.img_height) || 17) + '%');
+    el.style.setProperty('--bo', Number(B.img_opacity) || 0.55);
+    el.classList.toggle('in', mode === 'in'); el.classList.toggle('out', mode === 'out');
+    el.querySelector('.disp').textContent = soc == null ? '–' : Math.round(soc) + '%';
+    el.title = `Batteri ${soc == null ? '–' : Math.round(soc) + ' %'}`;
+    placeBatt();
+  }
+  function placeBatt() {
+    const el = $('battimg'); if (!el) return;
+    const b = layout.boxes.batt || DEFAULT.boxes.batt, p = b && b.anchor; if (!p) return;
+    const c = parseFloat(stage.style.getPropertyValue('--crop')) || 0;
+    el.style.left = ((p[0] / 100 - c) / (1 - 2 * c) * 100) + '%'; el.style.top = p[1] + '%';
   }
   // Rök ur skorstenen när kaminen eldar (startpunkt = kaminrutans punkt, dras i Redigera layout)
   let stoveBurning = false;
@@ -855,7 +895,7 @@
       out += `<circle class="dot" cx="${ax}" cy="${ay}" r="5"/><circle class="dotc" cx="${ax}" cy="${ay}" r="1.8"/>`;
     }
     wires.innerHTML = out;
-    placeLocks(sr); placeTemps(); renderSmoke();
+    placeLocks(sr); placeTemps(); renderSmoke(); placeBatt();
   }
 
   // ---------- Dag / natt ----------
@@ -1010,6 +1050,13 @@
     // Laddbox och EV6 visar sina egna sidor i en bredare panel
     charger: { eyebrow: 'Garage / laddbox', title: 'Laddbox', frame: 'laddbox.html' },
     car: { eyebrow: 'Garage / bil', title: 'Kia EV6', frame: 'ev6.html' },
+    battery: { eyebrow: 'Förråd / hembatteri', title: 'Batteri', stats: () => {
+      const B = cfg.battery || {}, w = battW(), mode = battMode(w);
+      return [['Laddnivå', num(B.soc) == null ? '–' : Math.round(num(B.soc)), '%'],
+        ['Effekt', kw(w), mode === 'in' ? 'kW in' : mode === 'out' ? 'kW ut' : 'kW'],
+        ['Laddat idag', nf(num(B.charged_today)), 'kWh'], ['Använt idag', nf(num(B.used_today)), 'kWh'],
+        ['Temperatur', nf(num(B.temp)), '°C'], ['Spänning', nf(num(B.voltage)), 'V']]; },
+      charts: () => { const B = cfg.battery || {}; return [[B.soc, 'Laddnivå', TC('sage'), 1, '%'], [B.power, 'Effekt (+ laddar / − ger huset)', TC('blue'), 1000, 'kW']]; } },
     media: { eyebrow: 'Media / alla enheter', title: 'Media', rich: () => '', stats: () => [], charts: () => [], ctl: () => cfg.media && cfg.media.ma ? musicCtl() : mediaCtl(), after: () => cfg.media && cfg.media.ma ? mediaList() : '', open: () => { if (cfg.media && cfg.media.ma) { mus.tab = 'radio'; mus.sel = null; musRender(); musLoad(); } } },
     access: { eyebrow: 'Säkerhet / lås och portar', title: 'Lås och garageportar', rich: () => '', stats: () => [], charts: () => [], ctl: accessCtl },
     vacuum: { eyebrow: 'Städning / robotdammsugare', title: 'Robotdammsugaren', wide: true, rich: () => '', stats: () => [], charts: () => [], ctl: vacuumCtl, after: vacuumAfter,
