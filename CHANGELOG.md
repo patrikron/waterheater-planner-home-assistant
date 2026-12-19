@@ -2,6 +2,9 @@
 
 Versions follow `version` in `custom_components/waterheater_planner/manifest.json`.
 
+## 0.23.0
+- New optional setting **Limited sensor** *(advanced)*: a `binary_sensor` that is on while something else, such as a phase balancer, holds the heater off. While it is on the planner does not switch the heater back on (new status `limited`, *Limited (phase balancer)*); the limiter switching it back on is not manual heating; and when the sensor goes off the plan is rebuilt, so what was not heated is planned again. New status attribute `limited`. Card version 0.5.1.
+
 ## 0.22.0
 - New card option `view: mini` (also in the card editor, *Mini*): only the icon, name, temperature (smaller), usage button, status and the temperature bar. The usage table opens inside the card. Card version 0.5.0.
 

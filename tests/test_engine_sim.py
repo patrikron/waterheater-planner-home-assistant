@@ -693,3 +693,55 @@ def test_missing_prices_wait_a_while_before_heating_price_blind():
     assert engine.decide(now, 40.0, plan, None, False).command is False
     later = now + timedelta(seconds=NO_PRICES_GRACE_S)
     assert engine.decide(later, 40.0, plan, None, False).command is True
+
+
+def _cheap_now(engine, start):
+    """A plan whose first run slot is now, so the planner wants heat at `start`."""
+    plan = build_plan(engine.plan_inputs(start, 30.0))
+    t = plan.run_slots[0][0]
+    return plan, t
+
+
+def test_limiter_holds_the_heater_off_without_switching_it_back_on():
+    engine = make_engine(mode="cheapest", target_c=60.0, min_c=0.0, ready_by=time(16, 0))
+    plan, t = _cheap_now(engine, datetime(2026, 9, 22, 0, 0, tzinfo=UTC))
+    assert engine.decide(t, 30.0, plan, None, False).command is True
+    t += timedelta(seconds=30)
+    assert engine.decide(t, 30.0, plan, None, True).status == "heating_grid"  # ours, on
+    t += timedelta(seconds=30)
+    d = engine.decide(t, 30.0, plan, None, False, limited=True)  # the limiter switched it off
+    assert d.command is None and d.status == "limited"
+    for _ in range(10):
+        t += timedelta(seconds=30)
+        d = engine.decide(t, 30.1, plan, None, False, limited=True)
+        assert d.command is None and d.status == "limited"
+
+
+def test_limiter_giving_the_heater_back_is_not_manual():
+    engine = make_engine(mode="cheapest", target_c=60.0, min_c=0.0)
+    now = datetime(2026, 9, 22, 18, 0, tzinfo=UTC)
+    plan = build_plan(engine.plan_inputs(now, 59.5))  # nothing to heat
+    engine.decide(now, 59.5, plan, None, False, limited=True)
+    now += timedelta(seconds=30)
+    engine.decide(now, 59.5, plan, None, False, limited=False)
+    now += timedelta(seconds=30)
+    d = engine.decide(now, 59.5, plan, None, True)  # the limiter switches it back on
+    assert not engine.manual_active and d.status != "manual"
+    assert d.command is False  # and the planner may switch it off at once (no dwell for the limiter's flip)
+    # A person switching it on later is still manual
+    engine.decide(now + timedelta(seconds=30), 59.5, plan, None, False)
+    d = engine.decide(now + timedelta(seconds=600), 59.5, plan, None, True)
+    assert engine.manual_active and d.status == "manual"
+
+
+def test_a_manual_heating_held_off_by_the_limiter_carries_on_afterwards():
+    engine = make_engine(mode="cheapest", target_c=60.0, min_c=0.0)
+    now = datetime(2026, 9, 22, 18, 0, tzinfo=UTC)
+    plan = build_plan(engine.plan_inputs(now, 50.0))
+    engine.decide(now, 50.0, plan, None, False)
+    now += timedelta(seconds=600)
+    assert engine.decide(now, 50.0, plan, None, True).status == "manual"
+    now += timedelta(seconds=30)
+    assert engine.decide(now, 50.0, plan, None, False, limited=True).status == "limited"
+    now += timedelta(seconds=30)
+    assert engine.decide(now, 50.0, plan, None, True).status == "manual"

@@ -30,6 +30,7 @@ from .const import (
     CONF_HEATER_POWER,
     CONF_GRID_POWER,
     CONF_HOUSE_BASELINE_W,
+    CONF_LIMITED,
     CONF_POWER_W,
     CONF_PRICE_ENTITY,
     CONF_SOLAR_START_W,
@@ -47,7 +48,7 @@ from .price_sensor import PriceParseError, parse_prices, parse_unit
 
 #: Optional keys: a cleared field must be stored as `None`, or the value from `entry.data` would leak back.
 OPTIONAL_KEYS = (
-    CONF_HEATER_POWER, CONF_ENERGY_DAY, CONF_ENERGY_WEEK, CONF_ENERGY_MONTH, CONF_GRID_POWER, CONF_BATTERY_POWER, CONF_FORECAST_ENTRIES, CONF_SOLAR_START_W,
+    CONF_HEATER_POWER, CONF_LIMITED, CONF_ENERGY_DAY, CONF_ENERGY_WEEK, CONF_ENERGY_MONTH, CONF_GRID_POWER, CONF_BATTERY_POWER, CONF_FORECAST_ENTRIES, CONF_SOLAR_START_W,
     CONF_VAT, CONF_TAX, CONF_TRANSFER,
 )
 
@@ -96,6 +97,7 @@ def basic_schema(current: dict[str, Any], first_setup: bool, advanced: bool = Tr
     fields[vol.Required(CONF_VOLUME_L, default=current.get(CONF_VOLUME_L, 200))] = _number(10, 2000, 5, "L")
     if advanced:
         fields[_optional(CONF_HEATER_POWER, current)] = _entity(["sensor", "input_number"])
+        fields[_optional(CONF_LIMITED, current)] = _entity(["binary_sensor", "input_boolean"])
         for key in (CONF_ENERGY_DAY, CONF_ENERGY_WEEK, CONF_ENERGY_MONTH):
             fields[_optional(key, current)] = _entity(["sensor", "input_number"])
     return vol.Schema(fields)

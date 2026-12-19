@@ -32,6 +32,8 @@ UTC = timezone.utc
 
 #: A switch-on this long after the planner last asked for one is not the planner's own.
 MANUAL_GRACE_S = 120.0
+#: A switch-on this long after the limiter sensor was last on is the limiter giving the heater back, not a person.
+LIMITED_GRACE_S = 120.0
 #: A manual heating is left alone at most this long (the heater's own thermostat is the last safeguard).
 MANUAL_MAX_S = 6 * 3600.0
 
@@ -54,6 +56,7 @@ STATUSES = (
     "manual",
     "no_prices",
     "no_surplus_sensor",
+    "limited",
 )
 
 #: How long a missing temperature reading may be bridged with the last good one.
@@ -137,6 +140,7 @@ class Engine:
     _cmd_on_s: float = field(default=-math.inf, init=False, repr=False)  # when the planner last asked for "on"
     _early_sun: bool = field(default=False, init=False, repr=False)  # Hybrid: heating now on a little sun, ahead of a plan that saves little
     _manual_since: float = field(default=-math.inf, init=False, repr=False)
+    _limited_s: float = field(default=-math.inf, init=False, repr=False)  # when the limiter sensor was last seen on
     _no_prices_since: float | None = field(default=None, init=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -259,22 +263,32 @@ class Engine:
         plan: Plan | None,
         available_w: float | None,
         switch_on: bool,
+        limited: bool = False,
     ) -> Decision:
+        """`limited`: an outside limiter (e.g. a phase balancer) holds the heater off; it switches it back itself."""
         now_s = now.timestamp()
+        if limited:
+            self._limited_s = now_s
+        # Switch flips around a limiter's hold are the limiter's: not manual, and no dwell time for them.
+        by_limiter = now_s - self._limited_s <= LIMITED_GRACE_S
         if self._switch_prev is not None and switch_on != self._switch_prev:
             if switch_on:
-                self._last_on = now_s
-                if now_s - self._cmd_on_s > MANUAL_GRACE_S:  # not our doing: a person (or another automation)
+                ours = now_s - self._cmd_on_s <= MANUAL_GRACE_S
+                if ours or not by_limiter:
+                    self._last_on = now_s
+                if not ours and not by_limiter:  # not our doing: a person (or another automation)
                     self.manual_active = True
                     self._manual_since = now_s
-            else:
+            elif not by_limiter:
                 self._last_off = now_s
                 self.manual_active = False
         self._switch_prev = switch_on
-        if not switch_on:
-            self.manual_active = False
+        if not switch_on and not by_limiter:
+            self.manual_active = False  # a manual heating held off by the limiter goes on when it is given back
 
         decision = self._apply_dwell(now_s, self._decide(now, now_s, temp, plan, available_w), switch_on)
+        if limited and decision.command:
+            decision = Decision(None, "limited")  # wants heat, but held off: leave the switch to the limiter
         if not self.cycle_active:
             self._cycle_start_s = None
         elif self._cycle_start_s is None:
