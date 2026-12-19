@@ -21,7 +21,8 @@
           "heater_power_entity": "Beredarens effektsensor (valfri)",
           "energy_day_entity": "Energi idag (valfri)",
           "energy_week_entity": "Energi denna vecka (valfri)",
-          "energy_month_entity": "Energi denna månad (valfri)"
+          "energy_month_entity": "Energi denna månad (valfri)",
+          "limited_entity": "Begränsad-sensor (valfri)"
         },
         "data_description": {
           "volume_l": "Behövs för att räkna ut hur lång tid uppvärmningen tar.",
@@ -30,7 +31,8 @@
           "heater_power_entity": "Mäter beredarens verkliga effekt (W). Används för att lära sig energibehovet exakt. Utan den antas full effekt när strömbrytaren är på.",
           "energy_day_entity": "Beredarens energi hittills idag (kWh). Visas i kortets förbrukningsruta. Utan den används det integrationen själv har mätt.",
           "energy_week_entity": "Beredarens energi hittills denna vecka (kWh).",
-          "energy_month_entity": "Beredarens energi hittills denna månad (kWh)."
+          "energy_month_entity": "Beredarens energi hittills denna månad (kWh).",
+          "limited_entity": "På medan något annat, t.ex. en fasbalanserare, håller beredaren avstängd. Då slår planeraren inte på strömbrytaren igen, räknar det inte som manuell värmning när den slås på igen, och planerar om det som inte hann värmas."
         }
       },
       "solar": {
@@ -85,14 +87,16 @@
           "heater_power_entity": "Beredarens effektsensor (valfri)",
           "energy_day_entity": "Energi idag (valfri)",
           "energy_week_entity": "Energi denna vecka (valfri)",
-          "energy_month_entity": "Energi denna månad (valfri)"
+          "energy_month_entity": "Energi denna månad (valfri)",
+          "limited_entity": "Begränsad-sensor (valfri)"
         },
         "data_description": {
           "price_entity": "Sensorn som ger elpriset, t.ex. Nord Pool. Välj en som visar priset per timme eller kvart (attributen raw_today/raw_tomorrow, prices eller today/tomorrow). Väljer du en sensor som redan innehåller skatt, nätavgift och moms behöver du inte fylla i något i nästa steg.",
           "heater_power_entity": "Mäter beredarens verkliga effekt (W). Används för att lära sig energibehovet exakt. Utan den antas full effekt när strömbrytaren är på.",
           "energy_day_entity": "Beredarens energi hittills idag (kWh). Visas i kortets förbrukningsruta. Utan den används det integrationen själv har mätt.",
           "energy_week_entity": "Beredarens energi hittills denna vecka (kWh).",
-          "energy_month_entity": "Beredarens energi hittills denna månad (kWh)."
+          "energy_month_entity": "Beredarens energi hittills denna månad (kWh).",
+          "limited_entity": "På medan något annat, t.ex. en fasbalanserare, håller beredaren avstängd. Då slår planeraren inte på strömbrytaren igen, räknar det inte som manuell värmning när den slås på igen, och planerar om det som inte hann värmas."
         }
       },
       "solar": {
@@ -143,7 +147,8 @@
           "no_prices": "Elpris saknas",
           "no_surplus_sensor": "Elnätssensor saknas",
           "floor_price_cap": "Väntar (priset över komforttaket)",
-          "manual": "Manuell värmning"
+          "manual": "Manuell värmning",
+          "limited": "Begränsad (fasbalanserare)"
         }
       },
       "planned_cost": {

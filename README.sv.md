@@ -97,6 +97,7 @@ visas bara i avancerat läge.
 | **Tankens volym** | ja | Liter. Standard 200. |
 | **Energi idag / denna vecka / denna månad** *(avancerat)* | nej | Beredarens egna energiräknare (kWh). Visas i förbrukningsrutan. |
 | **Beredarens effektsensor** *(avancerat)* | nej | Mäter beredarens verkliga effekt. Gör inlärningen av energibehovet exakt och ger exakta värden i sensorn *Energi senaste värmning*. Utan den antas full effekt när strömbrytaren är på. |
+| **Begränsad-sensor** *(avancerat)* | nej | En `binary_sensor` som är på medan något annat håller beredaren avstängd, t.ex. en fasbalanserare som slår av samma strömbrytare när en fas går över huvudsäkringen. Se [nedan](#hålls-av-av-en-begränsare). |
 
 ### Steg 2: sol (valfritt)
 
@@ -323,6 +324,18 @@ En värmning som började före ett *Färdigt senast* som hunnit passera (den dr
 
 Sätt 0 för att stänga av gränsen. Statussensorns attribut `regrid_armed` visar om den gäller just nu.
 
+### Hålls av av en begränsare
+
+Med en **Begränsad-sensor** vald, t.ex. fasbalanserarens `binary_sensor.<beredare>_begransad`:
+
+- Medan den är på slår planeraren inte på beredaren, även om planen vill värma. Statusen blir
+  *Begränsad (fasbalanserare)*. En avstängning skickas fortfarande om planen vill att beredaren ska vara av.
+- När begränsaren slår på beredaren igen (medan sensorn är på eller upp till 2 minuter efter att den gått av)
+  räknas det inte som manuell värmning. Planeraren tar över och följer planen.
+- Minuterna då den hålls av förbrukar ingen energi och räknas inte. När sensorn går av byggs planen om från den
+  verkliga temperaturen, så det som inte hann värmas planeras igen i de billigaste timmarna före *Färdigt senast*.
+- En manuell värmning eller *Värm nu* som hölls av fortsätter när beredaren har slagits på igen.
+
 ### Senaste värmningen
 
 Sensorerna **Energi senaste värmning** (kWh) och **Kostnad senaste värmning** visar vad den senaste
@@ -387,6 +400,7 @@ Allt hör till en enhet. Namnen är översatta (svenska och engelska).
 | Väntar (priset över komforttaket) | Under komfortgränsen, men priset är över dess tak. |
 | Elpris saknas | Prissensorn har inga användbara priser. Efter 15 minuter utan priser går beredaren som vanlig termostat tills de är tillbaka. |
 | Elnätssensor saknas | Sol-läget behöver en nätsensor. |
+| Begränsad (fasbalanserare) | Planen vill värma, men *Begränsad-sensorn* är på. Planeraren rör inte strömbrytaren. |
 
 ## Så fungerar det
 

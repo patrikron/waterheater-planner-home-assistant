@@ -32,6 +32,7 @@ from .const import (
     CONF_GRID_INVERTED,
     CONF_GRID_POWER,
     CONF_HEATER_POWER,
+    CONF_LIMITED,
     CONF_HOUSE_BASELINE_W,
     CONF_POWER_W,
     CONF_PRICE_ENTITY,
@@ -143,6 +144,7 @@ class WaterHeaterController:
         self.temperature: float | None = None
         self.surplus_w: float | None = None
         self.switch_on: bool | None = None
+        self.limited = False  # the limiter sensor (e.g. a phase balancer) holds the heater off
 
     # ---- lifecycle -----------------------------------------------------------------------
 
@@ -316,6 +318,10 @@ class WaterHeaterController:
         temp = self._read_temperature()
         switch_on = self._read_switch()
         self.temperature, self.switch_on = temp, switch_on
+        limited = self._read_limited()
+        if limited != self.limited:
+            self._plan_key = None  # replan from now: what was held back is still needed
+        self.limited = limited
         self._track_heating(now, switch_on)
         self._learn(now, temp, switch_on)  # before planning: the plan uses what was learned
 
@@ -337,7 +343,7 @@ class WaterHeaterController:
             grid_w = None
         self.surplus_w = self.engine.available_w(grid_w, battery_w, switch_on)
 
-        decision = self.engine.decide(now, temp, self.plan, self.surplus_w, switch_on)
+        decision = self.engine.decide(now, temp, self.plan, self.surplus_w, switch_on, limited)
         self.status = decision.status
         if self.engine.regrid_until != self._saved_regrid:
             self._saved_regrid = self.engine.regrid_until
@@ -446,6 +452,10 @@ class WaterHeaterController:
                 "complete": not self.session.days or min(self.session.days) <= since.isoformat(),
             }
         return out
+
+    def _read_limited(self) -> bool:
+        state = self._state(self.config.get(CONF_LIMITED))
+        return state is not None and state.state == "on"
 
     def _read_switch(self) -> bool | None:
         state = self._state(self.config[CONF_SWITCH])

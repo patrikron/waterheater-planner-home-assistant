@@ -21,7 +21,7 @@
  * All grey text goes through one CSS variable, --wh-dim, set on ha-card.
  */
 
-const WH_CARD_VERSION = "0.5.0";
+const WH_CARD_VERSION = "0.5.1";
 
 const WH_TEXT = {
   sv: {
@@ -46,6 +46,7 @@ const WH_TEXT = {
       boost: "Värmer nu",
       no_prices: "Elpris saknas, värmer ändå",
       no_surplus_sensor: "Sol-läget saknar elnätssensor",
+      limited: "Begränsad av fasbalanseraren",
     },
     plannedCost: "Planerad kostnad",
     sunPriced: "Kostnaden räknar solenergin som utebliven försäljning.",
@@ -181,6 +182,7 @@ const WH_TEXT = {
       boost: "Heating now",
       no_prices: "No price data, heating anyway",
       no_surplus_sensor: "Solar mode needs a grid sensor",
+      limited: "Limited by the phase balancer",
     },
     plannedCost: "Planned cost",
     sunPriced: "Cost counts sun energy as electricity not sold.",
@@ -306,6 +308,7 @@ const WH_CHIP = {
   comfort_floor: "warn",
   floor_price_cap: "warn",
   manual: "warn",
+  limited: "warn",
   boost: "warn",
   no_temperature: "warn",
   switch_unavailable: "warn",

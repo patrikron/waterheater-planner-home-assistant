@@ -140,6 +140,7 @@ class StatusSensor(WaterHeaterEntity, SensorEntity):
             "automatic": s.enabled,
             "boost": s.boost,
             "heater_on": c.switch_on,
+            "limited": c.limited,
             "switch_entity": c.config.get(CONF_SWITCH),
             "power_w": c.engine.config.power_w,
             "currency": unit.currency,

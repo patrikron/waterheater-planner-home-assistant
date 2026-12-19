@@ -95,6 +95,7 @@ advanced. The rest of the setup has up to three steps; options marked *(advanced
 | **Tank volume** | yes | Litres. Default 200. |
 | **Energy today / this week / this month** *(advanced)* | no | The heater's own energy counters (kWh). Used in the usage popup. |
 | **Heater power sensor** *(advanced)* | no | Measures the heater's real power. Makes the learning of the energy need exact and gives the *Energy, last heating* sensor exact values. Without it, full power is assumed while the switch is on. |
+| **Limited sensor** *(advanced)* | no | A `binary_sensor` that is on while something else holds the heater off, such as a phase balancer that switches the same switch off when a phase is over the main fuse. See [below](#held-off-by-a-limiter). |
 
 ### Step 2: solar (optional)
 
@@ -322,6 +323,18 @@ A heating that began before a *Ready by* that has passed since (it ran a little 
 
 Set it to 0 to turn the limit off. The status sensor's `regrid_armed` attribute tells whether it holds right now.
 
+### Held off by a limiter
+
+With a **Limited sensor** set, for example the phase balancer's `binary_sensor.<heater>_begransad`:
+
+- While it is on, the planner does not switch the heater on, even when the plan wants heat. The status is
+  *Limited (phase balancer)*. A switch-off is still sent if the plan wants the heater off.
+- When the limiter switches the heater back on (while the sensor is on or up to 2 minutes after it went off),
+  that is not manual heating. The planner takes over again and follows the plan.
+- The minutes held off use no energy and are not counted. When the sensor goes off, the plan is rebuilt from the
+  real temperature, so whatever was not heated is planned again in the cheapest hours left before *Ready by*.
+- A manual heating or *Heat now* that was held off carries on once the heater is given back.
+
 ### Last heating
 
 The sensors **Energy, last heating** (kWh) and **Cost, last heating** show what the latest heating used
@@ -386,6 +399,7 @@ Everything is grouped under one device. Names are translated (English and Swedis
 | Waiting (price above the comfort cap) | Below the comfort floor, but the price is over its cap. |
 | No price data | The price sensor has no usable prices. After 15 minutes without prices the heater runs as a plain thermostat until they are back. |
 | Grid sensor missing | Solar mode needs a grid power sensor. |
+| Limited (phase balancer) | The plan wants heat, but the *Limited sensor* is on. The planner leaves the switch alone. |
 
 ## How it works
 

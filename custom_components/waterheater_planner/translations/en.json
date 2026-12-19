@@ -21,7 +21,8 @@
           "heater_power_entity": "Heater power sensor (optional)",
           "energy_day_entity": "Energy today (optional)",
           "energy_week_entity": "Energy this week (optional)",
-          "energy_month_entity": "Energy this month (optional)"
+          "energy_month_entity": "Energy this month (optional)",
+          "limited_entity": "Limited sensor (optional)"
         },
         "data_description": {
           "volume_l": "Needed to work out how long heating takes.",
@@ -30,7 +31,8 @@
           "heater_power_entity": "Measures the heater's real power (W). Used to learn the energy need exactly. Without it, full power is assumed while the switch is on.",
           "energy_day_entity": "The heater's energy so far today (kWh). Shown in the card's usage popup. Without it, what the integration has measured itself is used.",
           "energy_week_entity": "The heater's energy so far this week (kWh).",
-          "energy_month_entity": "The heater's energy so far this month (kWh)."
+          "energy_month_entity": "The heater's energy so far this month (kWh).",
+          "limited_entity": "On while something else, such as a phase balancer, holds the heater off. The planner then does not switch it back on, does not count it as manual heating when it is switched back on, and replans what was not heated."
         }
       },
       "solar": {
@@ -85,14 +87,16 @@
           "heater_power_entity": "Heater power sensor (optional)",
           "energy_day_entity": "Energy today (optional)",
           "energy_week_entity": "Energy this week (optional)",
-          "energy_month_entity": "Energy this month (optional)"
+          "energy_month_entity": "Energy this month (optional)",
+          "limited_entity": "Limited sensor (optional)"
         },
         "data_description": {
           "price_entity": "The sensor that provides the electricity price, e.g. Nord Pool. It must show prices per hour or quarter (attributes raw_today/raw_tomorrow, prices or today/tomorrow). If it already includes tax, grid fee and VAT, leave the next step empty.",
           "heater_power_entity": "Measures the heater's real power (W). Used to learn the energy need exactly. Without it, full power is assumed while the switch is on.",
           "energy_day_entity": "The heater's energy so far today (kWh). Shown in the card's usage popup. Without it, what the integration has measured itself is used.",
           "energy_week_entity": "The heater's energy so far this week (kWh).",
-          "energy_month_entity": "The heater's energy so far this month (kWh)."
+          "energy_month_entity": "The heater's energy so far this month (kWh).",
+          "limited_entity": "On while something else, such as a phase balancer, holds the heater off. The planner then does not switch it back on, does not count it as manual heating when it is switched back on, and replans what was not heated."
         }
       },
       "solar": {
@@ -143,7 +147,8 @@
           "no_prices": "No price data",
           "no_surplus_sensor": "Grid sensor missing",
           "floor_price_cap": "Waiting (price above the comfort cap)",
-          "manual": "Manual heating"
+          "manual": "Manual heating",
+          "limited": "Limited (phase balancer)"
         }
       },
       "planned_cost": {
