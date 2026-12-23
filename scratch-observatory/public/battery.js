@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const TC = n => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim() || '#888';
-  const VERSION = '0.67.0';
+  const VERSION = '0.67.1';
   const $ = id => document.getElementById(id);
   let C = {}, states = {}, connected = false;
 
@@ -26,6 +26,8 @@
   const PRIO_OPTS = [['Load first', 'Hus först'], ['Battery first', 'Batteri först'], ['Grid first', 'Nät först']];
   const PRIO_CLS = { 'Load first': 'p-load', 'Battery first': 'p-batt', 'Grid first': 'p-grid' };
   const battW = () => { const w = num(C.power); return w == null ? null : w * (C.power_sign === -1 ? -1 : 1); };
+  // kapaciteten från config (växelriktarens sensor visar fel värde), annars sensorn
+  const capKwh = () => +C.capacity_kwh || num(C.capacity);
   const mode = w => w == null ? null : w > 40 ? 'in' : w < -40 ? 'out' : null;
 
   // ---------- Styrning ----------
@@ -106,7 +108,7 @@
       <div class="hmain">
         <div class="eyebrow">Laddnivå</div>
         <div class="hbig">${soc == null ? '–' : Math.round(soc)}<small>%</small></div>
-        <div class="hsub">${num(C.capacity) != null ? `Kapacitet ${nf(num(C.capacity), 1)} kWh · ` : ''}hälsa ${nf(num(C.soh), 0)} %</div>
+        <div class="hsub">${capKwh() ? `${soc == null ? '–' : nf(soc / 100 * capKwh(), 1)} av ${nf(capKwh(), 0)} kWh kvar · ` : ''}hälsa ${nf(num(C.soh), 0)} %</div>
         <div class="hstatus ${m === 'in' ? 'heat chg' : m === 'out' ? 'heat dis' : ''}"><i></i>${status}</div>
         <div class="hchips">
           ${wm ? `<span class="chip">Läge: ${esc(PRIO[wm] || wm)}</span>` : ''}
@@ -195,10 +197,10 @@
       ${srow('Husets förbrukning idag', nf(load, 1), 'kWh')}`;
   }
   function renderTotals() {
-    const i = num(C.energy_in), o = num(C.energy_out), cap = num(C.capacity);
+    const i = num(C.energy_in), o = num(C.energy_out), cap = capKwh();
     $('totals').innerHTML = `<div class="eyebrow">Mätarställning</div><h3>Växelriktarens räknare</h3>
       ${srow('Laddat totalt', nf(i, 1), 'kWh')}${srow('Använt totalt', nf(o, 1), 'kWh')}
-      ${srow('Kapacitet', nf(cap, 1), 'kWh')}
+      ${srow('Kapacitet', nf(cap, 0), 'kWh')}
       <p class="so-note">Totalräknarna kommer direkt från växelriktaren. Dagens värden ovan räknas av Home Assistant från samma räknare.</p>`;
   }
   function renderHardware() {
@@ -206,7 +208,7 @@
     const s = id => esc(PRIO[(st(id) || {}).state] || (st(id) || {}).state || '–');
     $('hardware').innerHTML = `<div class="eyebrow">Växelriktare och batteri</div><h3>Growatt</h3><div class="sgroups">
       ${g('Läge', srow('Driftläge', s(C.device_mode)) + srow('Prioritet', s(C.work_mode)) + srow('Aktiv tidslucka', activeSlot() ? 'Lucka ' + activeSlot().i : 'Ingen'))}
-      ${g('Batteriet', srow('Hälsa (SoH)', nf(num(C.soh), 0), '%') + srow('Kapacitet', nf(num(C.capacity), 1), 'kWh') + srow('Spänning', nf(num(C.voltage), 1), 'V') + srow('Ström', nf(num(C.current), 1), 'A') + srow('Temperatur', nf(num(C.temp), 1), '°C'))}
+      ${g('Batteriet', srow('Hälsa (SoH)', nf(num(C.soh), 0), '%') + srow('Kapacitet', nf(capKwh(), 0), 'kWh') + srow('Energi kvar', num(C.soc) == null || !capKwh() ? '–' : nf(num(C.soc) / 100 * capKwh(), 1), 'kWh') + srow('Spänning', nf(num(C.voltage), 1), 'V') + srow('Ström', nf(num(C.current), 1), 'A') + srow('Temperatur', nf(num(C.temp), 1), '°C'))}
       ${g('Växelriktaren', srow('Temperatur', nf(num(C.inverter_temp), 1), '°C') + srow('DC-buss', nf(num(C.bus_voltage), 0), 'V') + srow('Solel nu', kw(num(C.pv_power)), 'kW'))}
     </div>`;
   }
