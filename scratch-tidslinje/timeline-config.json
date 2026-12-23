@@ -1,0 +1,10 @@
+{
+  "title": "Tidslinje.",
+  "subtitle": "När batteriet laddades, bilen laddade, varmvattnet värmdes och värmepumpen gick, på samma tidsaxel.",
+  "lanes": [
+    { "id": "battery", "stat": "sensor.growatt_tl_x_xh_tl3_xh_battery_power", "soc": "sensor.growatt_tl_x_xh_tl3_xh_battery_state_of_charge", "page": "batteri.html" },
+    { "id": "car", "stat": "sensor.goe_404702_eto", "live": "sensor.go_echarger_404702_power_total", "page": "laddbox.html" },
+    { "id": "water", "stat": "sensor.shelly_shem_3_485519d75132_2_current_consumption_total", "page": "varmvatten.html" },
+    { "id": "heatpump", "stat": "sensor.shellypmminig3_48f6eeb4a5d4_effekt", "page": "varmepump.html" }
+  ]
+}
