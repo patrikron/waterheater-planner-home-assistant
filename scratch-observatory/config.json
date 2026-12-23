@@ -23,6 +23,24 @@
     "price_low": 1.0
   },
   "attributes": {
+    "number.growatt_tl_x_xh_tl3_xh_battery_first_charge_rate": ["min", "max", "step"],
+    "number.growatt_tl_x_xh_tl3_xh_battery_first_stop_charge": ["min", "max", "step"],
+    "number.growatt_tl_x_xh_tl3_xh_grid_first_discharge_rate": ["min", "max", "step"],
+    "number.growatt_tl_x_xh_tl3_xh_grid_first_stop_discharge": ["min", "max", "step"],
+    "number.growatt_tl_x_xh_tl3_xh_grid_first_stop_discharge_on_grid": ["min", "max", "step"],
+    "select.growatt_tl_x_xh_tl3_xh_battery_first_grid_charge": ["options"],
+    "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_1_start": ["options"],
+    "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_1_end": ["options"],
+    "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_1_priority": ["options"],
+    "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_2_start": ["options"],
+    "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_2_end": ["options"],
+    "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_2_priority": ["options"],
+    "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_3_start": ["options"],
+    "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_3_end": ["options"],
+    "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_3_priority": ["options"],
+    "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_4_start": ["options"],
+    "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_4_end": ["options"],
+    "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_4_priority": ["options"],
     "sensor.epl_arsenal": [
       "state",
       "league",
@@ -904,7 +922,7 @@
     ]
   },
   "house": {
-    "battery": {"soc": "sensor.growatt_tl_x_xh_tl3_xh_battery_state_of_charge", "power": "sensor.growatt_tl_x_xh_tl3_xh_battery_power", "power_sign": 1, "temp": "sensor.growatt_tl_x_xh_tl3_xh_battery_temperature", "voltage": "sensor.growatt_tl_x_xh_tl3_xh_battery_voltage", "charged_today": "sensor.growatt_tl_x_xh_tl3_xh_batteri_laddat_idag", "used_today": "sensor.growatt_tl_x_xh_tl3_xh_batteri_anvant_idag", "min_soc": 10, "img_height": 10, "img_opacity": 0.55},
+    "battery": {"soc": "sensor.growatt_tl_x_xh_tl3_xh_battery_state_of_charge", "power": "sensor.growatt_tl_x_xh_tl3_xh_battery_power", "power_sign": 1, "temp": "sensor.growatt_tl_x_xh_tl3_xh_battery_temperature", "voltage": "sensor.growatt_tl_x_xh_tl3_xh_battery_voltage", "charged_today": "sensor.growatt_tl_x_xh_tl3_xh_batteri_laddat_idag", "used_today": "sensor.growatt_tl_x_xh_tl3_xh_batteri_anvant_idag", "min_soc": 10, "img_height": 14, "img_opacity": 0.55},
     "solar": "sensor.growatt_tl_x_xh_tl3_xh_pv_power",
     "solar_1": "sensor.growatt_tl_x_xh_tl3_xh_pv_power_1",
     "solar_2": "sensor.growatt_tl_x_xh_tl3_xh_pv_power_2",
@@ -2768,6 +2786,7 @@
       "automation.notifiering_ftx_avstangd"
     ]
   },
+  "battery": {"title": "Batteri.", "subtitle": "Growatt hembatteri och växelriktare: laddnivå, effekt, styrning och historik – live från Home Assistant.", "controls": true, "image": "foto/vaxel-batteri.png", "min_soc": 10, "soc": "sensor.growatt_tl_x_xh_tl3_xh_battery_state_of_charge", "soh": "sensor.growatt_tl_x_xh_tl3_xh_state_of_health", "power": "sensor.growatt_tl_x_xh_tl3_xh_battery_power", "power_sign": 1, "voltage": "sensor.growatt_tl_x_xh_tl3_xh_battery_voltage", "current": "sensor.growatt_tl_x_xh_tl3_xh_battery_current", "temp": "sensor.growatt_tl_x_xh_tl3_xh_battery_temperature", "capacity": "sensor.growatt_tl_x_xh_tl3_xh_capacity", "charged_today": "sensor.growatt_tl_x_xh_tl3_xh_batteri_laddat_idag", "used_today": "sensor.growatt_tl_x_xh_tl3_xh_batteri_anvant_idag", "energy_in": "sensor.growatt_tl_x_xh_tl3_xh_battery_energy_in", "energy_out": "sensor.growatt_tl_x_xh_tl3_xh_battery_energy_out", "device_mode": "sensor.growatt_tl_x_xh_tl3_xh_device_mode", "work_mode": "sensor.growatt_tl_x_xh_tl3_xh_work_mode_priority", "inverter_temp": "sensor.growatt_tl_x_xh_tl3_xh_temperature", "bus_voltage": "sensor.growatt_tl_x_xh_tl3_xh_bus_voltage", "pv_power": "sensor.growatt_tl_x_xh_tl3_xh_pv_power", "load_power": "sensor.growatt_tl_x_xh_tl3_xh_load_power", "grid_power": "sensor.growatt_tl_x_xh_tl3_xh_grid_power", "load_today": "sensor.growatt_tl_x_xh_tl3_xh_load_energy_today", "price": "sensor.growatt_tl_x_xh_tl3_xh_price", "hour_rank": "sensor.growatt_tl_x_xh_tl3_xh_hour_rank", "bf_charge_rate": "number.growatt_tl_x_xh_tl3_xh_battery_first_charge_rate", "bf_stop_charge": "number.growatt_tl_x_xh_tl3_xh_battery_first_stop_charge", "bf_grid_charge": "select.growatt_tl_x_xh_tl3_xh_battery_first_grid_charge", "gf_discharge_rate": "number.growatt_tl_x_xh_tl3_xh_grid_first_discharge_rate", "gf_stop_discharge": "number.growatt_tl_x_xh_tl3_xh_grid_first_stop_discharge", "gf_stop_on_grid": "number.growatt_tl_x_xh_tl3_xh_grid_first_stop_discharge_on_grid", "slots": [{"enabled": "switch.growatt_tl_x_xh_tl3_xh_work_mode_slot_1_enabled", "start": "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_1_start", "end": "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_1_end", "priority": "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_1_priority"}, {"enabled": "switch.growatt_tl_x_xh_tl3_xh_work_mode_slot_2_enabled", "start": "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_2_start", "end": "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_2_end", "priority": "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_2_priority"}, {"enabled": "switch.growatt_tl_x_xh_tl3_xh_work_mode_slot_3_enabled", "start": "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_3_start", "end": "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_3_end", "priority": "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_3_priority"}, {"enabled": "switch.growatt_tl_x_xh_tl3_xh_work_mode_slot_4_enabled", "start": "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_4_start", "end": "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_4_end", "priority": "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_4_priority"}], "numbers": ["number.growatt_tl_x_xh_tl3_xh_battery_first_charge_rate", "number.growatt_tl_x_xh_tl3_xh_battery_first_stop_charge", "number.growatt_tl_x_xh_tl3_xh_grid_first_discharge_rate", "number.growatt_tl_x_xh_tl3_xh_grid_first_stop_discharge", "number.growatt_tl_x_xh_tl3_xh_grid_first_stop_discharge_on_grid"], "selects": ["select.growatt_tl_x_xh_tl3_xh_battery_first_grid_charge", "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_1_start", "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_1_end", "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_1_priority", "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_2_start", "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_2_end", "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_2_priority", "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_3_start", "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_3_end", "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_3_priority", "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_4_start", "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_4_end", "select.growatt_tl_x_xh_tl3_xh_work_mode_slot_4_priority"], "limits": {"number.growatt_tl_x_xh_tl3_xh_grid_first_stop_discharge": [10, 100], "number.growatt_tl_x_xh_tl3_xh_grid_first_stop_discharge_on_grid": [10, 100], "number.growatt_tl_x_xh_tl3_xh_battery_first_stop_charge": [10, 100]}, "toggles": ["switch.growatt_tl_x_xh_tl3_xh_work_mode_slot_1_enabled", "switch.growatt_tl_x_xh_tl3_xh_work_mode_slot_2_enabled", "switch.growatt_tl_x_xh_tl3_xh_work_mode_slot_3_enabled", "switch.growatt_tl_x_xh_tl3_xh_work_mode_slot_4_enabled"]},
   "charger": {
     "title": "Laddbox.",
     "subtitle": "go-e V5: laddning nu, styrning, smart laddning, historik och hårdvara – live från Home Assistant.",

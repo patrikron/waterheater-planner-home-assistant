@@ -4,7 +4,7 @@
   'use strict';
   // Temafärg från CSS-variabel (temat sätts av theme.js)
   const TC = n => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim() || '#888';
-  const VERSION = '0.66.0';
+  const VERSION = '0.67.0';
   const $ = id => document.getElementById(id);
   const stage = $('stage'), boxesEl = $('boxes'), hot = $('hot'), wires = $('wires'), handles = $('handles');
   const SVGNS = 'http://www.w3.org/2000/svg';
@@ -759,14 +759,14 @@
     }).join('');
     if (wrap._h !== html) { wrap.innerHTML = html; wrap._h = html; placeLocks(); }
   }
-  // Hembatteriet står i förrådet: bilden ligger halvgenomskinlig på väggen, med överkanten mitt under batteriboxens punkt.
-  // Nivån lyser i bilden, och displayen visar laddnivån. Flyttas genom att dra punkten i Redigera layout.
+  // Växelriktaren och hembatteriet står i förrådet: bilden ligger halvgenomskinlig på väggen, med överkanten mitt under batteriboxens punkt.
+  // Nivån lyser i batteriskåpet, och växelriktarens display visar laddnivån. Flyttas genom att dra punkten i Redigera layout.
   function renderBatt() {
     const B = cfg.battery; let el = $('battimg');
     if (!B) { if (el) el.remove(); return; }
     if (!el) {
       el = document.createElement('div'); el.id = 'battimg'; el.className = 'battimg'; el.setAttribute('role', 'button'); el.tabIndex = -1;
-      el.innerHTML = `<img src="foto/batteri.png" alt="" draggable="false"><i class="lvl"></i><b class="disp"></b>`;
+      el.innerHTML = `<img src="foto/vaxel-batteri.png" alt="" draggable="false"><i class="lvl"></i><b class="disp"></b>`;
       el.addEventListener('click', e => { if (editing) return; e.stopPropagation(); openDrawer('battery'); });
       stage.appendChild(el);
     }
@@ -1050,13 +1050,8 @@
     // Laddbox och EV6 visar sina egna sidor i en bredare panel
     charger: { eyebrow: 'Garage / laddbox', title: 'Laddbox', frame: 'laddbox.html' },
     car: { eyebrow: 'Garage / bil', title: 'Kia EV6', frame: 'ev6.html' },
-    battery: { eyebrow: 'Förråd / hembatteri', title: 'Batteri', stats: () => {
-      const B = cfg.battery || {}, w = battW(), mode = battMode(w);
-      return [['Laddnivå', num(B.soc) == null ? '–' : Math.round(num(B.soc)), '%'],
-        ['Effekt', kw(w), mode === 'in' ? 'kW in' : mode === 'out' ? 'kW ut' : 'kW'],
-        ['Laddat idag', nf(num(B.charged_today)), 'kWh'], ['Använt idag', nf(num(B.used_today)), 'kWh'],
-        ['Temperatur', nf(num(B.temp)), '°C'], ['Spänning', nf(num(B.voltage)), 'V']]; },
-      charts: () => { const B = cfg.battery || {}; return [[B.soc, 'Laddnivå', TC('sage'), 1, '%'], [B.power, 'Effekt (+ laddar / − ger huset)', TC('blue'), 1000, 'kW']]; } },
+    // Batteriet har en egen sida (info + styrning) som visas i den breda panelen
+    battery: { eyebrow: 'Förråd / hembatteri', title: 'Batteri', frame: 'batteri.html' },
     media: { eyebrow: 'Media / alla enheter', title: 'Media', rich: () => '', stats: () => [], charts: () => [], ctl: () => cfg.media && cfg.media.ma ? musicCtl() : mediaCtl(), after: () => cfg.media && cfg.media.ma ? mediaList() : '', open: () => { if (cfg.media && cfg.media.ma) { mus.tab = 'radio'; mus.sel = null; musRender(); musLoad(); } } },
     access: { eyebrow: 'Säkerhet / lås och portar', title: 'Lås och garageportar', rich: () => '', stats: () => [], charts: () => [], ctl: accessCtl },
     vacuum: { eyebrow: 'Städning / robotdammsugare', title: 'Robotdammsugaren', wide: true, rich: () => '', stats: () => [], charts: () => [], ctl: vacuumCtl, after: vacuumAfter,

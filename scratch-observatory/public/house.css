@@ -920,12 +920,12 @@ body:not(.kiosk) .pa{left:auto;right:max(20px,env(safe-area-inset-right));bottom
 .tpin{cursor:pointer}
 
 /* 0.66: hembatteriet i förrådet, syns som genom väggen */
-.battimg{position:absolute;z-index:3;height:var(--bh,10%);aspect-ratio:185/520;transform:translate(-50%,2px);container-type:size;cursor:pointer;opacity:var(--bo,.5);transition:opacity .3s,filter .3s;filter:drop-shadow(0 0 6px rgba(0,0,0,.35)) saturate(.85)}
+.battimg{position:absolute;z-index:3;height:var(--bh,10%);aspect-ratio:300/920;transform:translate(-50%,2px);container-type:size;cursor:pointer;opacity:var(--bo,.5);transition:opacity .3s,filter .3s;filter:drop-shadow(0 0 6px rgba(0,0,0,.35)) saturate(.85)}
 .battimg:hover{opacity:min(1,calc(var(--bo,.5) + .3))}
 .battimg img{width:100%;height:100%;display:block;pointer-events:none;-webkit-user-drag:none;user-select:none}
-/* Laddnivån lyser upp batterimodulerna nerifrån (modulerna börjar ~21 % ner i bilden) */
-.battimg .lvl{position:absolute;left:44%;right:2%;bottom:5%;height:calc(var(--soc,0) * 74%);background:linear-gradient(to top,color-mix(in srgb,var(--sage) 55%,transparent),color-mix(in srgb,var(--sage) 18%,transparent));mix-blend-mode:screen;border-radius:2px;transition:height .8s}
-.battimg .disp{position:absolute;left:60.7%;top:7.6%;transform:translate(-50%,-50%);font:700 9cqw/1 var(--mono,monospace);color:#7dff9a;text-shadow:0 0 4px #2bd65a;background:#101512;border-radius:50%;width:24cqw;height:24cqw;display:grid;place-items:center;box-shadow:0 0 0 1px #2bd65a;letter-spacing:-.5px}
+/* Laddnivån lyser upp batteriskåpet nerifrån (skåpet är 49–97 % ner i bilden, växelriktaren överst) */
+.battimg .lvl{position:absolute;left:8%;right:3%;bottom:3.5%;height:calc(var(--soc,0) * 45%);background:linear-gradient(to top,color-mix(in srgb,var(--sage) 55%,transparent),color-mix(in srgb,var(--sage) 18%,transparent));mix-blend-mode:screen;border-radius:2px;transition:height .8s}
+.battimg .disp{position:absolute;left:45%;top:16.8%;transform:translate(-50%,-50%);font:700 7cqw/1 var(--mono,monospace);color:#7dff9a;text-shadow:0 0 4px #2bd65a;background:#101512;border-radius:22%;width:22cqw;height:22cqw;display:grid;place-items:center;box-shadow:0 0 0 1px #2bd65a;letter-spacing:-.5px}
 .battimg.in .lvl{animation:battIn 2.2s ease-in-out infinite}
 .battimg.out .lvl{background:linear-gradient(to top,color-mix(in srgb,var(--gold) 55%,transparent),color-mix(in srgb,var(--gold) 15%,transparent));animation:battIn 2.2s ease-in-out infinite reverse}
 @keyframes battIn{0%,100%{opacity:.65}50%{opacity:1}}

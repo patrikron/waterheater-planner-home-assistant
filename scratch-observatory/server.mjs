@@ -29,7 +29,7 @@ if (!HA_URL || !HA_TOKEN) {
 const ID_RE = /^[a-z_]+\.[a-z0-9_]+$/;
 // Alla strängvärden (även i nästlade objekt) som ser ut som entitets-id i card, house och water.
 const collectIds = (o, out = []) => { for (const v of Object.values(o || {})) { if (typeof v === 'string') { if (ID_RE.test(v)) out.push(v); } else if (v && typeof v === 'object') collectIds(v, out); } return out; };
-const ALLOWED = new Set([...collectIds(CONFIG.card), ...collectIds(CONFIG.house), ...collectIds(CONFIG.water), ...collectIds(CONFIG.heatpump), ...collectIds(CONFIG.solar), ...collectIds(CONFIG.ftx), ...collectIds(CONFIG.charger), ...collectIds(CONFIG.car), ...collectIds(CONFIG.temps), ...collectIds(CONFIG.spa), ...collectIds(CONFIG.radiators), ...(((CONFIG.calendar || {}).sports || {}).sensors || []).map(x => x.entity).filter(id => ID_RE.test(id || ''))]);
+const ALLOWED = new Set([...collectIds(CONFIG.card), ...collectIds(CONFIG.house), ...collectIds(CONFIG.water), ...collectIds(CONFIG.heatpump), ...collectIds(CONFIG.solar), ...collectIds(CONFIG.ftx), ...collectIds(CONFIG.charger), ...collectIds(CONFIG.battery), ...collectIds(CONFIG.car), ...collectIds(CONFIG.temps), ...collectIds(CONFIG.spa), ...collectIds(CONFIG.radiators), ...(((CONFIG.calendar || {}).sports || {}).sensors || []).map(x => x.entity).filter(id => ID_RE.test(id || ''))]);
 const DATA_DIR = process.env.DATA_DIR || join(ROOT, 'data');
 const LAYOUT_FILE = join(DATA_DIR, 'layout.json');
 const THEME_DIR = join(DATA_DIR, 'themes'), THEME_DEFAULT = join(DATA_DIR, 'theme-default.json');
@@ -509,7 +509,7 @@ const VAC_CMD = ['return_to_base', 'pause', 'stop', 'locate'];
 const MEDIA_CMD = ['media_play_pause', 'media_next_track', 'media_previous_track', 'volume_up', 'volume_down', 'turn_off', 'turn_on', 'media_stop'];
 async function control(body) {
   // Sidor med egen styrning (FTX, laddbox, bilen, spabad, varmvatten): bara entiteter som står i respektive vitlista
-  const PAGES = [CONFIG.ftx, CONFIG.charger, CONFIG.car, CONFIG.spa, CONFIG.water, CONFIG.radiators, CONFIG.house && CONFIG.house.door, CONFIG.house && CONFIG.house.lights, CONFIG.house && CONFIG.house.vacuum, MEDIA].filter(x => x && x.controls);
+  const PAGES = [CONFIG.ftx, CONFIG.charger, CONFIG.battery, CONFIG.car, CONFIG.spa, CONFIG.water, CONFIG.radiators, CONFIG.house && CONFIG.house.door, CONFIG.house && CONFIG.house.lights, CONFIG.house && CONFIG.house.vacuum, MEDIA].filter(x => x && x.controls);
   const allow = k => new Set(PAGES.flatMap(x => [...(x[k] || []), ...(k === 'numbers' && x.setpoint ? [x.setpoint] : [])]));
   const { action: act0, entity: ent0 } = body || {};
   const ftxOk = (act0 === 'toggle' && allow('toggles').has(ent0)) || (act0 === 'number' && allow('numbers').has(ent0)) || (act0 === 'select' && allow('selects').has(ent0))
@@ -549,6 +549,9 @@ async function control(body) {
     const lo = Number(at.min), hi = Number(at.max), step = Number(at.step) || 1;
     if (!Number.isFinite(lo) || !Number.isFinite(hi) || value < lo || value > hi || Math.abs((value - lo) / step - Math.round((value - lo) / step)) > 1e-6)
       throw Object.assign(new Error('Ogiltigt värde'), { code: 400 });
+    // sidor kan snäva in intervallet (t.ex. batteriets lägsta urladdningsnivå)
+    const lim = PAGES.map(x => x.limits && x.limits[entity]).find(Array.isArray);
+    if (lim && (value < lim[0] || value > lim[1])) throw Object.assign(new Error(`Tillåtet är ${lim[0]}–${lim[1]}`), { code: 400 });
     call = [entity.split('.')[0], 'set_value', entity, { value }];
   } else if (action === 'select' && (ftxOk || (HP.controls && (HP.selects || []).includes(entity)))) {
     const s = states.get(entity);
@@ -1074,6 +1077,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/solar') return json(res, 200, CONFIG.solar || {});
     if (url.pathname === '/api/ftx') return json(res, 200, CONFIG.ftx || {});
     if (url.pathname === '/api/charger') return json(res, 200, CONFIG.charger || {});
+    if (url.pathname === '/api/battery') return json(res, 200, CONFIG.battery || {});
     if (url.pathname === '/api/car') return json(res, 200, CONFIG.car || {});
     if (url.pathname === '/api/temps') return json(res, 200, CONFIG.temps || {});
     if (url.pathname === '/api/spa') return json(res, 200, CONFIG.spa || {});
