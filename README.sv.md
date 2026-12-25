@@ -207,7 +207,7 @@ automationer och dashboards. Värdena sparas och finns kvar efter omstart.
 | **Värm på nätet först under** | `number` Värm på nätet först under | 0 (av) | 0–85 °C | Ett skydd mot att värma om från nätet efter att en värmning nått måltemperaturen. Se [nedan](#gräns-för-ny-nätvärme). |
 | **Komfortgräns, max pris** | `number` Max elpris för komfortgräns | 0 (ingen gräns) | 0–1000 öre/kWh | Komfortgränsen värmer inte när priset är över detta. Den vanliga planen (billiga timmar, sol) och *Värm nu* fungerar fortfarande. Visas när komfortgränsen är på. |
 | **Färdigt senast** | `time` Färdigt senast | 16:00 | valfri tid | Tiden då vattnet ska vara varmt. Planeraren väljer timmar före nästa förekomst av klockslaget. |
-| **Max antal värmeperioder** | `number` Max antal värmeperioder | 4 | 1–8 | Hur många separata värmeperioder planen får använda. Färre = färre reläslag, något dyrare. |
+| **Max antal värmeperioder** | `number` Max antal värmeperioder | 4 | 1–8 | Hur många separata värmeperioder planen får använda, grundtemperaturens perioder inräknade. Färre = färre reläslag, något dyrare. |
 | **Energikorrigering** | `number` Energikorrigering | 0 % | −50…+100 | Korrigerar den beräknade energin. Negativt om uppskattningen är för hög, positivt om den är för låg. Ignoreras när *Lär sig energibehovet* är på och har ett svar. |
 | **Lär sig energibehovet** | `switch` Lär energibehovet | på | på / av | Korrigeringen lärs från riktiga värmningar (se [Inlärning](#energibehovet-lär-sig-själv)). Av = den manuella korrigeringen gäller. |
 | **Automatik** | `switch` Automatik | på | på / av | Av = planeraren låter beredarens strömbrytare vara helt ifred. |

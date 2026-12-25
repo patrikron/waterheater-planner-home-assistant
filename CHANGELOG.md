@@ -2,6 +2,9 @@
 
 Versions follow `version` in `custom_components/waterheater_planner/manifest.json`.
 
+## 0.23.1
+- **Max heating periods** now holds for the whole plan. In Hybrid mode the base temperature's heating and the rest of the need each got the full limit, so a limit of 4 could plan up to 8 periods. The base temperature now leaves at least one period for the rest, and the rest gets what the base temperature left.
+
 ## 0.23.0
 - New optional setting **Limited sensor** *(advanced)*: a `binary_sensor` that is on while something else, such as a phase balancer, holds the heater off. While it is on the planner does not switch the heater back on (new status `limited`, *Limited (phase balancer)*); the limiter switching it back on is not manual heating; and when the sensor goes off the plan is rebuilt, so what was not heated is planned again. New status attribute `limited`. Card version 0.5.1.
 
