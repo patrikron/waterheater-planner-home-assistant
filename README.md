@@ -203,7 +203,7 @@ and dashboards. Values are stored and survive restarts.
 | **Grid re-heat only below** | `number` Grid re-heat below | 0 (off) | 0–85 °C | A guard against re-heating from the grid after a heating has reached the target. See [below](#grid-re-heat-limit). |
 | **Comfort floor, max price** | `number` Comfort floor max price | 0 (no limit) | 0–1000 öre/kWh | The comfort floor does not heat while the price is above this. The normal plan (cheap hours, sun) and *Heat now* still work. Shown when the comfort floor is on. |
 | **Ready by** | `time` Ready by | 16:00 | any time | The time the water should be hot. The planner picks hours before the next occurrence of this time. |
-| **Max heating periods** | `number` Max heating periods | 4 | 1–8 | How many separate heating periods the plan may use. Fewer = fewer relay switches, a bit dearer. |
+| **Max heating periods** | `number` Max heating periods | 4 | 1–8 | How many separate heating periods the plan may use, the base temperature's periods included. Fewer = fewer relay switches, a bit dearer. |
 | **Energy correction** | `number` Energy correction | 0 % | −50…+100 | Corrects the calculated energy need. Use a negative value if the estimate is too high, positive if too low. Ignored while *Learn the energy need* is on and has an answer. |
 | **Learn the energy need** | `switch` Learn energy need | on | on / off | The correction is learned from real heatings (see [Learning](#learning-the-energy-need)). Off = the manual correction is used. |
 | **Automatic** | `switch` Automatic | on | on / off | Off = the planner leaves the heater switch completely alone. |

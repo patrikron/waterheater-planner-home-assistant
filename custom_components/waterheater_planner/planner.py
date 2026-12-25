@@ -528,7 +528,7 @@ class _BasePart:
 
 
 def _plan_base_part(inputs: PlanInputs, now: datetime, deadline: datetime, power_kw: float, base_kwh: float) -> _BasePart | None:
-    """Cheapest slots (at most `max_periods` runs) before the base deadline that bring in `base_kwh`."""
+    """Cheapest slots (at most `max_periods` runs, one fewer when more is needed after it) before the base deadline that bring in `base_kwh`."""
     if base_kwh <= _EPS or inputs.base_deadline is None or not inputs.price_slots:
         return None
     limit = min(deadline, inputs.base_deadline.astimezone(UTC))
@@ -541,7 +541,9 @@ def _plan_base_part(inputs: PlanInputs, now: datetime, deadline: datetime, power
     if kwh <= _EPS or not window:
         return None
     unit_kwh = power_kw * UNIT_MIN / 60.0
-    indices = select_cheapest(window, max(1, math.ceil(kwh / unit_kwh - _EPS)), inputs.max_periods, power_kw)
+    # Leave one run of the shared limit for the rest of the need, when there is a rest.
+    blocks = inputs.max_periods - 1 if inputs.need_kwh > base_kwh + _EPS and inputs.max_periods > 1 else inputs.max_periods
+    indices = select_cheapest(window, max(1, math.ceil(kwh / unit_kwh - _EPS)), blocks, power_kw)
     if indices is None:  # too close to the deadline for all of it: everything there is, now
         indices = list(range(len(window)))
     periods, cost = _allocate(window, indices, kwh, power_kw)
@@ -684,7 +686,14 @@ def build_plan(inputs: PlanInputs) -> Plan:
 
     unit_kwh = power_kw * UNIT_MIN / 60.0
     need_units = max(1, math.ceil(grid_kwh / unit_kwh - _EPS))
-    indices = select_cheapest(window, need_units, inputs.max_periods, power_kw)
+    # The base temperature's runs count against the same limit, so the whole plan stays within it.
+    # The rest of the need always gets at least one run.
+    max_blocks = inputs.max_periods
+    if base_part is not None:
+        max_blocks = max(1, inputs.max_periods - len(base_part.periods))
+    indices = select_cheapest(window, need_units, max_blocks, power_kw)
+    if indices is None and max_blocks < inputs.max_periods:  # the base's slots split the window: allow more runs
+        indices = select_cheapest(window, need_units, inputs.max_periods, power_kw)
     early_ok = indices is not None and _wait_pays_little(window, indices, grid_kwh, power_kw, now, inputs.wait_saving)
     status = "ok"
     force_now = False

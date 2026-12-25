@@ -278,3 +278,19 @@ def test_wait_saving_still_waits_when_the_saving_is_big():
     assert plan.periods[0].start >= T0 + timedelta(hours=2)
     assert plan.cost_minor == pytest.approx(3.0 * 10)
     assert not plan.heat_now_ok
+
+
+def test_hybrid_base_runs_count_against_max_periods():
+    # Cheap single slots scattered over the night and the day tempt both the base part and the rest
+    # into many short runs; together they must stay within max_periods.
+    prices = [90.0] * 64
+    for i in (2, 6, 10, 14, 18, 22, 34, 38, 42, 46, 50, 54):
+        prices[i] = 10.0
+    for max_periods in (2, 3, 4, 6):
+        plan = build_plan(inputs(
+            mode="hybrid", deadline=T0 + timedelta(hours=16), need_kwh=6.0, max_periods=max_periods,
+            price_slots=slots_from(prices), forecast_wh=None, hybrid=HybridConfig(solar_start_w=2000),
+            base_kwh=3.0, base_deadline=T0 + timedelta(hours=6),
+        ))
+        assert plan.grid_kwh == pytest.approx(6.0)
+        assert len(plan.periods) <= max_periods
