@@ -29,7 +29,7 @@ if (!HA_URL || !HA_TOKEN) {
 const ID_RE = /^[a-z_]+\.[a-z0-9_]+$/;
 // Alla strängvärden (även i nästlade objekt) som ser ut som entitets-id i card, house och water.
 const collectIds = (o, out = []) => { for (const v of Object.values(o || {})) { if (typeof v === 'string') { if (ID_RE.test(v)) out.push(v); } else if (v && typeof v === 'object') collectIds(v, out); } return out; };
-const ALLOWED = new Set([...collectIds(CONFIG.card), ...collectIds(CONFIG.house), ...collectIds(CONFIG.water), ...collectIds(CONFIG.heatpump), ...collectIds(CONFIG.solar), ...collectIds(CONFIG.ftx), ...collectIds(CONFIG.charger), ...collectIds(CONFIG.battery), ...collectIds(CONFIG.car), ...collectIds(CONFIG.temps), ...collectIds(CONFIG.spa), ...collectIds(CONFIG.radiators), ...(((CONFIG.calendar || {}).sports || {}).sensors || []).map(x => x.entity).filter(id => ID_RE.test(id || ''))]);
+const ALLOWED = new Set([...collectIds(CONFIG.card), ...collectIds(CONFIG.house), ...collectIds(CONFIG.water), ...collectIds(CONFIG.heatpump), ...collectIds(CONFIG.solar), ...collectIds(CONFIG.ftx), ...collectIds(CONFIG.charger), ...collectIds(CONFIG.battery), ...collectIds(CONFIG.timeline), ...collectIds(CONFIG.car), ...collectIds(CONFIG.temps), ...collectIds(CONFIG.spa), ...collectIds(CONFIG.radiators), ...(((CONFIG.calendar || {}).sports || {}).sensors || []).map(x => x.entity).filter(id => ID_RE.test(id || ''))]);
 const DATA_DIR = process.env.DATA_DIR || join(ROOT, 'data');
 const LAYOUT_FILE = join(DATA_DIR, 'layout.json');
 const THEME_DIR = join(DATA_DIR, 'themes'), THEME_DEFAULT = join(DATA_DIR, 'theme-default.json');
@@ -219,6 +219,28 @@ async function attrHistory(id, hours, attr) {
   return data;
 }
 
+// ---------- Tidslinjen (batteri, bil, varmvatten, värmepump på samma tidsaxel) ----------
+// Bara mätarna i config.timeline.lanes[].stat släpps igenom, högst åtta dygn åt gången.
+const TL_IDS = new Set((((CONFIG.timeline || {}).lanes) || []).map(l => l.stat).filter(id => ID_RE.test(id || '')));
+const tlCache = new Map();
+async function timelineStats(q) {
+  const bad = m => Object.assign(new Error(m), { code: 400 });
+  const ids = (q.get('ids') || '').split(',').filter(Boolean).sort();
+  if (!ids.length || ids.some(id => !TL_IDS.has(id))) throw bad('Okänd mätare');
+  const period = q.get('period') === 'hour' ? 'hour' : '5minute';
+  const start = Number(q.get('start')), end = Number(q.get('end'));
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || end - start > 8 * 86400000 || start < 1.6e12 || end > Date.now() + 86400000) throw bad('Ogiltig tid');
+  const key = [ids.join(','), period, start, Math.floor(end / 60000)].join('|'), hit = tlCache.get(key);
+  if (hit && Date.now() - hit.at < 2 * 60 * 1000) return hit.data;
+  return shared('t|' + key, async () => {
+    const data = await haCall({ type: 'recorder/statistics_during_period', start_time: new Date(start).toISOString(), end_time: new Date(end).toISOString(),
+      statistic_ids: ids, period, types: ['mean', 'change'], units: { energy: 'kWh', power: 'W' } });
+    if (tlCache.size > 40) tlCache.clear();
+    tlCache.set(key, { at: Date.now(), data });
+    return data;
+  });
+}
+
 // ---------- Dygnsvis förändring (staplar per dag) ----------
 const dailyCache = new Map();
 function daily(id, days, stat = 'change') { return shared('d|' + id + '|' + days + '|' + stat, () => daily0(id, days, stat)); }
@@ -394,7 +416,7 @@ function validPlan(p) {
 // Inställningar som gäller alla skärmar (data/settings.json). Bara kända nycklar med giltiga värden sparas.
 const SETTINGS_FILE = join(DATA_DIR, 'settings.json');
 const SETTINGS_DEF = {
-  value_colors: { type: 'bool', def: true }, solar_shimmer: { type: 'bool', def: true }, effects: { type: 'bool', def: true }, kiosk_people: { type: 'bool', def: true }, menu_icons: { type: 'bool', def: false }, weather_fx: { type: 'bool', def: true },
+  value_colors: { type: 'bool', def: true }, solar_shimmer: { type: 'bool', def: true }, effects: { type: 'bool', def: true }, kiosk_people: { type: 'bool', def: true }, menu_icons: { type: 'bool', def: false }, weather_fx: { type: 'bool', def: true }, box_pills: { type: 'bool', def: false },
   house_low_kw: { type: 'num', def: 1, min: 0, max: 50 }, house_high_kw: { type: 'num', def: 3, min: 0, max: 50 }, house_max_kw: { type: 'num', def: 6, min: 0, max: 50 },
   import_high_kw: { type: 'num', def: 2, min: 0, max: 50 }, import_max_kw: { type: 'num', def: 5, min: 0, max: 50 },
   // dolda mediaenheter (Patrik 2026-11-20): bara entiteter från house.media i config
@@ -1078,6 +1100,8 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/ftx') return json(res, 200, CONFIG.ftx || {});
     if (url.pathname === '/api/charger') return json(res, 200, CONFIG.charger || {});
     if (url.pathname === '/api/battery') return json(res, 200, CONFIG.battery || {});
+    if (url.pathname === '/api/timeline') return json(res, 200, CONFIG.timeline || {});
+    if (url.pathname === '/api/timeline/stats') return json(res, 200, await timelineStats(url.searchParams));
     if (url.pathname === '/api/car') return json(res, 200, CONFIG.car || {});
     if (url.pathname === '/api/temps') return json(res, 200, CONFIG.temps || {});
     if (url.pathname === '/api/spa') return json(res, 200, CONFIG.spa || {});

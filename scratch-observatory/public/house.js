@@ -4,7 +4,7 @@
   'use strict';
   // Temafärg från CSS-variabel (temat sätts av theme.js)
   const TC = n => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim() || '#888';
-  const VERSION = '0.67.0';
+  const VERSION = '0.69.0';
   const $ = id => document.getElementById(id);
   const stage = $('stage'), boxesEl = $('boxes'), hot = $('hot'), wires = $('wires'), handles = $('handles');
   const SVGNS = 'http://www.w3.org/2000/svg';
@@ -121,9 +121,9 @@
 
   // ---------- Rutornas innehåll ----------
   // Inställningar från inställningssidan (gäller alla skärmar), hämtas vid start och varje minut
-  let SET = { value_colors: true, solar_shimmer: true, effects: true, kiosk_people: true, menu_icons: false, weather_fx: true, house_low_kw: 1, house_high_kw: 3, house_max_kw: 6, import_high_kw: 2, import_max_kw: 5, media_hidden: [], match_hidden: [] };
+  let SET = { value_colors: true, solar_shimmer: true, effects: true, kiosk_people: true, menu_icons: false, weather_fx: true, box_pills: false, house_low_kw: 1, house_high_kw: 3, house_max_kw: 6, import_high_kw: 2, import_max_kw: 5, media_hidden: [], match_hidden: [] };
   async function loadSettings() {
-    try { const r = await fetch('api/settings', { cache: 'no-store' }); if (r.ok) { SET = { ...SET, ...(await r.json()) }; applyFx(); refresh(); } } catch {}
+    try { const r = await fetch('api/settings', { cache: 'no-store' }); if (r.ok) { SET = { ...SET, ...(await r.json()) }; applyFx(); document.body.classList.toggle('pills', !!SET.box_pills); if (!SET.box_pills) openPill = null; refresh(); } } catch {}
   }
   // Effekter (Patrik 2026-11-20, inspirerat av Sorvo): rutor och panelinnehåll tonar fram ur oskärpa,
   // glasad panel, grafer som ritas fram och ett kort sken när ett värde ändras. Av i kioskens lite-läge,
@@ -228,7 +228,7 @@
     vader: { title: 'Ute / nu', cls: 'weather', drawer: 'weather', render() {
       const s = st(cfg.outdoor), sun = st(cfg.sun);
       const a = s ? s.attributes : {};
-      return { custom: `<div class="k">Ute / nu</div>
+      return { pill: { v: nf(outdoorTemp()), u: '°C', s: 'Ute · ' + (s ? (WX[s.state] || s.state) : 'okänt') }, custom: `<div class="k">Ute / nu</div>
         <div class="v">${nf(outdoorTemp())}<small>°C</small></div>
         <div class="s">${s ? (WX[s.state] || s.state) : 'okänt'}</div>
         <div class="row"><span>Vind<b>${a.wind_speed != null ? nf(a.wind_speed / 3.6) : '–'} <small>m/s</small></b></span>
@@ -247,7 +247,7 @@
       // Sol idag mot prognos och imorgon (Solcast)
       const sol = num(cfg.pv_today), prog = num(cfg.solcast_today), solTom = num(cfg.solcast_tomorrow);
       const bar = prog > 0 && sol != null ? Math.min(100, sol / prog * 100) : 0;
-      return { custom: `<div class="k">Idag / elpris</div>
+      return { pill: { v: nf(p, 2), u: 'kr/kWh', s: 'Elpris' + (pct != null ? ` · ${sign(pct)} % mot snitt` : '') }, custom: `<div class="k">Idag / elpris</div>
         <div class="ptop"><div class="v">${nf(p, 2)}<small>kr/kWh nu</small></div>
           <div class="pnow">${spot != null ? `<span class="spot">Spotpris ${nf(spot, 2)} kr</span>` : ''}${pct != null ? `<span class="${pct > 0 ? 'up' : 'down'}">${sign(pct)} % mot snitt</span>` : ''}</div></div>
         ${priceSpark(arr, tom)}
@@ -258,7 +258,7 @@
       if (!FX.supply) return { custom: '<div class="k">FTX</div><div class="s">Ingen FTX i config</div>' };
       const unitOn = st(FX.unit) ? st(FX.unit).state === 'on' : null, boost = st(FX.boost) && st(FX.boost).state === 'on', away = st(FX.away) && st(FX.away).state === 'on';
       const lbl = unitOn === false ? 'avstängd' : boost ? 'forcering' : away ? 'bortaläge' : `nivå ${num(FX.fan_level) == null ? '–' : Math.round(num(FX.fan_level))}`;
-      return { custom: `<div class="k">FTX</div><div class="v">${nf(num(FX.supply))}<small>°C tilluft</small></div>
+      return { pill: { v: nf(num(FX.supply)), u: '°C', s: 'FTX · ' + lbl }, custom: `<div class="k">FTX</div><div class="v">${nf(num(FX.supply))}<small>°C tilluft</small></div>
         <div class="s">Återvinner ${nf(num(FX.efficiency), 0)} % · ${esc(lbl)}</div>`,
         flow: unitOn ? { cls: 'air', dir: 'in', w: 1200 } : null };
     } },
@@ -271,7 +271,7 @@
       return { hide: !stoveBurning && !warm, v: nf(t, 0), u: '°C', s: stoveBurning ? 'Eldar' + (t >= (K.full || 75) ? ' för fullt' : '') : 'Avsvalnar',
         s2: on.length > 1 ? on.length + ' fläktar på' : on.length ? on[0] + ' på' : 'Fläktar av', flow: stoveBurning ? { cls: 'warm', dir: 'out', w: 1500 } : null };
     } },
-    kostnad: { title: 'Idag / pengar', cls: 'wide money-box', drawer: 'money', render() { return { custom: moneyPage() }; } },
+    kostnad: { title: 'Idag / pengar', cls: 'wide money-box', drawer: 'money', render() { return { pill: { v: kr(num(cfg.cost_today)), u: 'kr', s: 'Kostnad idag' }, custom: moneyPage() }; } },
     match: { title: 'Match', cls: 'wide match-box', render() { const h = matchHtml(); return h ? { custom: h } : { hide: true, custom: editing ? '<div class="k">Match</div><div class="s">Syns bara på matchdagar</div>' : '' }; } },
   };
 
@@ -637,7 +637,10 @@
       el.dataset.id = id;
       el.style.setProperty('--i', boxesEl.children.length);
       el.tabIndex = 0;
-      el.addEventListener('click', () => { if (!editing && !el._dragged && BOX[id].drawer) openDrawer(BOX[id].drawer); el._dragged = false; });
+      el.addEventListener('click', e => {
+        // Kapslar (inställningen box_pills): första trycket fäller ut kapseln, nästa öppnar panelen
+        if (!editing && !el._dragged && el.classList.contains('pill') && openPill !== id) { e.stopPropagation(); openPill = id; clearTimeout(pillT); pillT = setTimeout(() => { openPill = null; renderBoxes(); }, 20000); renderBoxes(); return; }
+        if (!editing && !el._dragged && BOX[id].drawer) openDrawer(BOX[id].drawer); el._dragged = false; });
       el.addEventListener('keydown', e => { if (e.key === 'Enter' && BOX[id].drawer && !editing) openDrawer(BOX[id].drawer); });
       el.addEventListener('pointerdown', e => startBoxDrag(e, id, el));
       el.addEventListener('mouseenter', () => highlight(BOX[id].drawer, true));
@@ -674,8 +677,17 @@
     const fix = () => { if (y0 - window.scrollY > 150) window.scrollTo(0, y0); };
     fix(); requestAnimationFrame(fix);
   }
+  // Kapslar: små runda rutor med ikon och värde. Den som är utfälld visar hela rutans innehåll.
+  let openPill = null, pillT = null;
+  document.addEventListener('click', e => { if (openPill && !e.target.closest('.box')) { openPill = null; renderBoxes(); } });
+  function pillOf(id, def, r) {
+    if (r.custom) return r.pill || null;
+    const io = r.io && r.io[0];
+    const sub = r.s || (io && io[1] != null ? `${io[2]} ${nf(io[1])} kWh` : '');
+    return { v: r.v, u: r.u, s: (r.title || def.title) + (sub ? ' · ' + sub : '') };
+  }
   function renderBoxes() {
-    const y0 = window.scrollY;
+    const y0 = window.scrollY, pills = !!SET.box_pills && !editing;
     for (const el of boxesEl.children) {
       const def = BOX[el.dataset.id], r = def.render();
       el._flow = r.flow || null;
@@ -687,11 +699,14 @@
       // Liten ikon framför rubriken; väderrutan får ikonen för aktuellt väder
       const id = el.dataset.id;
       const ic = id === 'vader' ? (st(cfg.outdoor) ? wxIcon(st(cfg.outdoor).state, 'bi wx') : '') : BOX_ICON[id];
+      const pl = pills ? pillOf(id, def, r) : null;
+      if (pl) html = `<div class="pline"><span class="pico">${ic || ''}</span><span class="ptxt"><b class="v${r.vc ? ' ' + r.vc : ''}">${pl.v}<small>${esc(pl.u)}</small></b><em>${esc(pl.s)}</em></span></div><div class="pfull">${html}</div>`;
+      el.classList.toggle('pill', !!pl); el.classList.toggle('open', !!pl && openPill === id);
       if (html === el._html && ic === el._ic) continue;
       el._html = html; el._ic = ic;
       el.innerHTML = html;
       const k = el.querySelector('.k');
-      if (k && ic) k.insertAdjacentHTML('afterbegin', ic);
+      if (k && ic && !pl) k.insertAdjacentHTML('afterbegin', ic);
     }
     keepScroll(y0);
     fitBoxes(); drawWires(); renderLocks(); renderTemps(); renderSmoke(); renderBatt();

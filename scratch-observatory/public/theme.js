@@ -131,6 +131,15 @@
     a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="14.5" cy="7" r="1"/></svg><span>Teman</span>';
     var minor = side.querySelector('.nav-item.minor');
     side.insertBefore(a, minor || null);
+    // Tidslinjen ligger direkt efter Batteri (0.68.0)
+    var batt = side.querySelector('[data-page=batteri]');
+    if (batt && !side.querySelector('[data-page=tidslinje]')) {
+      var tl = document.createElement('a');
+      tl.className = 'nav-item'; tl.href = 'tidslinje.html'; tl.setAttribute('data-page', 'tidslinje'); tl.title = 'Tidslinje';
+      if (document.body.getAttribute('data-page') === 'tidslinje') tl.setAttribute('aria-current', 'page');
+      tl.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M8 7h5M11 11.5h7M8 16h4"/></svg><span>Tidslinje</span>';
+      side.insertBefore(tl, batt.nextSibling);
+    }
     // Inställningar ligger under Teman
     if (!side.querySelector('[data-page=installningar]')) {
       var b = document.createElement('a');

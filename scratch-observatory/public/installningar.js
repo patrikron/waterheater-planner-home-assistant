@@ -9,6 +9,7 @@
   let S = null, saved = null;
 
   const TOGGLES = [
+    ['box_pills', 'Rutor som kapslar', 'Rutorna på husbilden blir små runda kapslar med ikon och värde. Första trycket fäller ut kapseln med allt innehåll, nästa öppnar panelen. Av = den vanliga designen.'],
     ['value_colors', 'Färgade värden', 'Solpaneler blir gul när de producerar. Huset och Import/Export färgas efter hur stor effekten är.'],
     ['effects', 'Effekter', 'Rutor och paneler tonar fram ur oskärpa, glasad panel och grafer som ritas fram. Alltid av i kioskens lite-läge.'],
     ['menu_icons', 'Menyn utan text', 'Menyn längst ned visar bara ikoner, med antal igång som bricka. Gäller kiosken och översiktens meny.'],

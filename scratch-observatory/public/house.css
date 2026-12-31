@@ -932,3 +932,25 @@ body:not(.kiosk) .pa{left:auto;right:max(20px,env(safe-area-inset-right));bottom
 .stage.night .battimg{opacity:calc(var(--bo,.5) * .8)}
 body.edit .battimg{pointer-events:none}
 @media (prefers-reduced-motion:reduce){.battimg .lvl{animation:none!important}}
+/* Kapslar (Inställningar: Rutor som kapslar, 0.69.0): liten rund ruta med ikon + värde, fälls ut vid första trycket */
+.box .pline{display:none}
+body.pills .box.pill{width:auto;max-width:none;padding:5px 13px 5px 5px;border-radius:999px;--pc:var(--gold)}
+body.pills .box.pill .pline{display:flex;align-items:center;gap:9px}
+body.pills .box.pill>.pfull{display:none}
+body.pills .box.pill .pico{width:32px;height:32px;border-radius:50%;flex:none;display:grid;place-items:center;color:var(--pc);background:color-mix(in srgb,var(--pc) 22%,var(--bg));border:1.5px solid var(--pc)}
+body.pills .box.pill .pico .bi{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+body.pills .box.pill .pico .bi.wx{width:22px;height:22px;stroke:none}
+body.pills .box.pill .ptxt{display:flex;flex-direction:column;gap:2px;min-width:0}
+body.pills .box.pill .ptxt .v{display:block;margin:0;font-size:clamp(14px,1.35cqw,20px);line-height:1.05;font-weight:700;color:var(--text)}
+body.pills .box.pill .ptxt .v small{font-size:.58em}
+body.pills .box.pill .ptxt em{font-style:normal;font-size:10.5px;color:var(--muted);white-space:nowrap;max-width:clamp(70px,10.5cqw,190px);overflow:hidden;text-overflow:ellipsis}
+body.pills .box.pill.open{border-radius:14px;padding:8px 12px 10px 8px;width:clamp(220px,17cqw,270px);z-index:7}
+body.pills .box.pill.open.wide{width:clamp(220px,20cqw,320px)}
+body.pills .box.pill.open>.pfull{display:block;margin-top:8px;padding:8px 0 0 3px;border-top:1px solid color-mix(in srgb,var(--text) 16%,transparent)}
+body.pills .box.pill.open>.pfull>.k,body.pills .box.pill.open>.pfull>.k+.v{display:none}
+body.pills .box.pill.open .ptxt em{max-width:none}
+body.pills .box.pill[data-id=sol]{--pc:var(--gold)}body.pills .box.pill[data-id=hus]{--pc:var(--text)}body.pills .box.pill[data-id=nat]{--pc:var(--blue)}
+body.pills .box.pill[data-id=batt]{--pc:var(--sage)}body.pills .box.pill[data-id=vv]{--pc:var(--orange)}body.pills .box.pill[data-id=vp]{--pc:var(--blue)}
+body.pills .box.pill[data-id=ladd]{--pc:var(--gold)}body.pills .box.pill[data-id=ev6]{--pc:var(--sage)}body.pills .box.pill[data-id=vader]{--pc:var(--blue)}
+body.pills .box.pill[data-id=elpris]{--pc:var(--gold)}body.pills .box.pill[data-id=kostnad]{--pc:var(--orange)}body.pills .box.pill[data-id=ftx]{--pc:var(--sage)}body.pills .box.pill[data-id=kamin]{--pc:var(--orange)}
+@media (max-width:900px){body.pills .boxes{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}body.pills .box.pill{border-radius:999px;width:auto;min-width:0}body.pills .box.pill .ptxt em{max-width:100%}body.pills .box.pill.open{width:auto;grid-column:1/-1}}
