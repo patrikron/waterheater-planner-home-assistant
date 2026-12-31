@@ -121,7 +121,7 @@
 
   // ---------- Rutornas innehåll ----------
   // Inställningar från inställningssidan (gäller alla skärmar), hämtas vid start och varje minut
-  let SET = { value_colors: true, solar_shimmer: true, effects: true, kiosk_people: true, menu_icons: false, weather_fx: true, box_pills: false, house_low_kw: 1, house_high_kw: 3, house_max_kw: 6, import_high_kw: 2, import_max_kw: 5, media_hidden: [], match_hidden: [] };
+  let SET = { value_colors: true, solar_shimmer: true, effects: true, kiosk_people: true, menu_icons: false, weather_fx: true, box_pills: false, energy_band: false, house_low_kw: 1, house_high_kw: 3, house_max_kw: 6, import_high_kw: 2, import_max_kw: 5, media_hidden: [], match_hidden: [] };
   async function loadSettings() {
     try { const r = await fetch('api/settings', { cache: 'no-store' }); if (r.ok) { SET = { ...SET, ...(await r.json()) }; applyFx(); document.body.classList.toggle('pills', !!SET.box_pills); if (!SET.box_pills) openPill = null; refresh(); } } catch {}
   }
@@ -686,12 +686,45 @@
     const sub = r.s || (io && io[1] != null ? `${io[2]} ${nf(io[1])} kWh` : '');
     return { v: r.v, u: r.u, s: (r.title || def.title) + (sub ? ' · ' + sub : '') };
   }
+  // Energiraden (inställningen energy_band, bara översikten): sol, batteri, huset och elnät som stora rutor
+  // ovanför fotot med pilar för flödet. Resten blir kapslar på fotot.
+  const BAND = ['sol', 'batt', 'hus', 'nat'];
+  const bandOn = () => !!SET.energy_band && !!$('eband');
+  function renderBand() {
+    const eb = $('eband'); if (!eb) return;
+    const on = bandOn(); document.body.classList.toggle('band', on); document.body.classList.toggle('pills', !!SET.box_pills || on);
+    if (eb.hidden === on) eb.hidden = !on;
+    if (!on) { eb._h = ''; return; }
+    const ids = BAND.filter(id => id !== 'batt' || cfg.battery);
+    const tiles = ids.map(id => {
+      const def = BOX[id], r = def.render(), io = r.io && r.io[0];
+      const sub = [r.s, io && io[1] != null ? `${io[2]} ${nf(io[1])} kWh` : '', r.s2].filter(Boolean).join(' · ');
+      return `<button class="etile" data-id="${id}" data-drawer="${def.drawer}" type="button"><div class="k">${BOX_ICON[id] || ''}${esc(r.title || def.title)}</div>
+        <div class="v${r.vc ? ' ' + r.vc : ''}">${r.v}<small>${esc(r.u)}</small></div>${r.g || (r.soc != null ? `<div class="gbar"><span style="width:${Math.max(0, Math.min(100, r.soc))}%"></span></div>` : '')}<div class="s">${esc(sub)}</div></button>`;
+    });
+    // Pilar mellan rutorna: lyser när el flyttas åt det hållet
+    const solW = num(cfg.solar), bm = cfg.battery ? battMode(battW()) : null, g = num(cfg.grid);
+    const arr = (dir, act) => `<i class="earr${act ? ' on' : ''}" aria-hidden="true">${dir}</i>`;
+    const parts = [];
+    ids.forEach((id, i) => {
+      parts.push(tiles[i]);
+      const nx = ids[i + 1]; if (!nx) return;
+      if (id === 'sol') parts.push(arr('›', solW > 20));
+      else if (id === 'batt') parts.push(bm === 'in' ? arr('‹', true) : arr('›', bm === 'out'));
+      else if (id === 'hus') parts.push(g < -30 ? arr('›', true) : arr('‹', g > 30));
+    });
+    const html = parts.join('');
+    if (eb._h !== html) { eb._h = html; eb.innerHTML = html; eb.style.setProperty('--n', ids.length); }
+  }
+  document.addEventListener('click', e => { const t = e.target.closest('.etile'); if (t && t.dataset.drawer) openDrawer(t.dataset.drawer); });
   function renderBoxes() {
-    const y0 = window.scrollY, pills = !!SET.box_pills && !editing;
+    renderBand();
+    const band = bandOn() && !editing;
+    const y0 = window.scrollY, pills = (!!SET.box_pills || band) && !editing;
     for (const el of boxesEl.children) {
       const def = BOX[el.dataset.id], r = def.render();
       el._flow = r.flow || null;
-      const hide = !!r.hide && !editing; if (el.hidden !== hide) el.hidden = hide;
+      const hide = (!!r.hide && !editing) || (band && BAND.includes(el.dataset.id)); if (el.hidden !== hide) el.hidden = hide;
       let html;
       if (r.custom) html = r.custom;
       else html = `<div class="k">${esc(r.title || def.title)}</div><div class="v${r.vc ? ' ' + r.vc : ''}">${r.v}<small>${r.u}</small></div>${r.g || ''}${r.io ? ioRow(r.io) : `<div class="s">${esc(r.s || '')}</div>`}${r.s2 ? `<div class="s s2">${esc(r.s2)}</div>` : ''}` +
