@@ -9,7 +9,6 @@
   let S = null, saved = null;
 
   const TOGGLES = [
-    ['energy_band', 'Energiraden överst', 'Solpaneler, Batteri, Huset och Elnät visas som stora rutor i en rad ovanför husbilden, med pilar för vart elen går. Övriga rutor blir kapslar på bilden. Gäller översikten, inte kiosken.'],
     ['box_pills', 'Rutor som kapslar', 'Rutorna på husbilden blir små runda kapslar med ikon och värde. Första trycket fäller ut kapseln med allt innehåll, nästa öppnar panelen. Av = den vanliga designen.'],
     ['value_colors', 'Färgade värden', 'Solpaneler blir gul när de producerar. Huset och Import/Export färgas efter hur stor effekten är.'],
     ['effects', 'Effekter', 'Rutor och paneler tonar fram ur oskärpa, glasad panel och grafer som ritas fram. Alltid av i kioskens lite-läge.'],
@@ -17,6 +16,13 @@
     ['kiosk_people', 'Hemma/borta i kiosken', 'Bild och namn längst ned i kioskens kalenderkolumn som visar vem som är hemma och sedan när.'],
     ['weather_fx', 'Vädret på bilden', 'Regn, snö, moln, dimma, åska och sol ritas över husbilden efter vädret i Home Assistant. Stillbild om systemet ber om mindre rörelse.'],
     ['solar_shimmer', 'Skimmer på solpanelerna', 'Ett svagt sken och en ljusstrimma över taket på bilden när panelerna producerar.'],
+  ];
+  // Val med flera lägen: [nyckel, rubrik, [[värde, knapptext, beskrivning], ...]]
+  const PICKS = [
+    ['box_layout', 'Layout på översikten', [
+      ['standard', 'Vanlig', 'Alla rutor ligger på husbilden där du har placerat dem.'],
+      ['band', 'Energiraden överst', 'Solpaneler, Batteri, Huset och Elnät visas som stora rutor i en rad ovanför husbilden, med pilar för vart elen går. Övriga rutor blir kapslar på bilden.'],
+      ['four', 'Fyra stora runt huset', 'Solpaneler, Batteri, Huset och Elnät blir stora rutor på bilden med streck till huset. Övriga rutor blir kapslar i en rad längst ned på bilden.']]],
   ];
   const LIMITS = [
     { title: 'Huset (förbrukning)', keys: ['house_low_kw', 'house_high_kw', 'house_max_kw'],
@@ -38,7 +44,8 @@
     const err = problem();
     $('set').innerHTML = `<div class="wh"><div><div class="eyebrow">Översikten och kiosken</div><h3>Visning</h3></div>
         <div class="btns"><button data-act="reset" ${dirty() ? '' : 'disabled'}>Ångra</button><button class="primary" data-act="save" ${dirty() && !err ? '' : 'disabled'}>Spara</button></div></div>
-      <div class="srows">${TOGGLES.map(([k, l, d]) => `<div class="srow"><div><b>${esc(l)}</b><small>${esc(d)}</small></div>
+      <div class="srows">${PICKS.map(([k, l, opts]) => { const cur = opts.find(o => o[0] === S[k]) || opts[0]; return `<div class="srow spick"><div><b>${esc(l)}</b><small>${esc(cur[2])} Gäller översikten, inte kiosken.</small></div>
+        <div class="pseg" role="group">${opts.map(([v, t]) => `<button type="button" data-pick="${k}" data-val="${v}" aria-pressed="${cur[0] === v}">${esc(t)}</button>`).join('')}</div></div>`; }).join('')}${TOGGLES.map(([k, l, d]) => `<div class="srow"><div><b>${esc(l)}</b><small>${esc(d)}</small></div>
         <button class="tgl ${S[k] ? 'on' : ''}" data-tgl="${k}" aria-pressed="${!!S[k]}"><i></i>${S[k] ? 'På' : 'Av'}</button></div>`).join('')}</div>
       <div class="eyebrow sgap">Gränser för färgerna</div>
       <div class="lgrid${S.value_colors ? '' : ' off'}">${LIMITS.map(g => `<div class="lcard"><h4>${esc(g.title)}</h4>
@@ -77,6 +84,7 @@
     const mh = e.target.closest('[data-mhide]');
     if (mh) { const x = mh.dataset.mhide, l = S.media_hidden || []; S.media_hidden = l.includes(x) ? l.filter(y => y !== x) : [...l, x]; render(); }
     if (t) { S[t.dataset.tgl] = !S[t.dataset.tgl]; render(); }
+    const pk = e.target.closest('[data-pick]'); if (pk) { S[pk.dataset.pick] = pk.dataset.val; render(); }
     if (a && a.dataset.act === 'save') save();
     if (a && a.dataset.act === 'reset') { S = { ...saved }; render(); }
   });

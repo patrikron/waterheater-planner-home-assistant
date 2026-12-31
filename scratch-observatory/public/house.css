@@ -973,3 +973,34 @@ body.pills .box.pill[data-id=elpris]{--pc:var(--gold)}body.pills .box.pill[data-
 @keyframes earr{0%,100%{opacity:.55}50%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.earr.on{animation:none}}
 @media (max-width:900px){.eband,.eband[style*="--n: 3"]{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.earr{display:none}.etile{padding:12px 14px}.etile .v{font-size:30px}}
+/* Fyra stora runt huset (Inställningar: Layout på översikten = Fyra stora runt huset) */
+body.four .boxes{display:flex;flex-wrap:wrap;align-content:flex-end;justify-content:center;gap:8px;padding:0 1.5% 1.6%;box-sizing:border-box}
+body.four .box.pill{position:relative;left:auto!important;top:auto!important}
+body.four .box.pill .pico{width:26px;height:26px}
+body.four .box.pill .pico .bi{width:14px;height:14px}
+body.four .box.big{width:clamp(200px,21cqw,330px);padding:12px 16px 12px;border-radius:10px;z-index:5}
+body.four .box.big .k{font-size:clamp(10px,.85cqw,12.5px)}
+body.four .box.big .k .bi{width:15px;height:15px}
+body.four .box.big .v{font-size:clamp(28px,3.4cqw,50px);line-height:1.05;margin:6px 0 2px}
+body.four .box.big .s,body.four .box.big .io{font-size:clamp(11px,.95cqw,13.5px)}
+@media (max-width:900px){body.four .boxes{display:grid;padding:0;gap:8px;align-items:start}body.four .box.big{order:-1}body.four .box.pill{align-self:start}body.four .box.big{width:auto;padding:12px 14px}body.four .box.big .v{font-size:30px}}
+/* Elprisgraf (idag och imorgon efter varandra, som HA-kortet price-graph-card) */
+svg.pgraph{display:block;width:100%;height:auto;overflow:visible;margin-top:4px}
+.box svg.pgraph{margin-top:8px}
+.pgraph text{font:var(--pfs,10px)/1 var(--mono);fill:var(--muted);font-variant-numeric:tabular-nums}
+.pgraph text.pgd{font-family:inherit;font-size:calc(var(--pfs,10px) * 1.1);fill:var(--text);opacity:.85}
+.pgraph text.pge{font-family:inherit;font-weight:700;fill:var(--text);paint-order:stroke;stroke:var(--panel2,#1c1c1c);stroke-width:3px;stroke-linejoin:round}
+.pgraph .pgg{stroke:color-mix(in srgb,var(--text) 10%,transparent);stroke-width:1}
+.pgraph .pgs{stroke:color-mix(in srgb,var(--text) 35%,transparent);stroke-width:1}
+.pgraph .pgv{stroke:color-mix(in srgb,var(--text) 45%,transparent)}
+.pgraph .pgm{fill:var(--text)}
+.pgraph .pgdot{stroke:var(--panel2,#1c1c1c);stroke-width:2}
+.pgblk .pghead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font:600 11px/1.3 var(--mono);letter-spacing:1.4px;text-transform:uppercase;color:var(--gold)}
+.pgblk .pgread{font:12px/1.3 inherit;letter-spacing:0;text-transform:none;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.pgblk .pgread b{color:var(--text);font-size:13.5px;margin-left:6px}
+.pgplot{touch-action:pan-y;cursor:crosshair;user-select:none;-webkit-user-select:none}
+.pgseg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:10px;padding:3px;border-radius:999px;background:color-mix(in srgb,var(--text) 9%,transparent)}
+.pgseg button{appearance:none;border:0;margin:0;text-align:center;justify-content:center;min-height:32px;padding:3px 6px;border-radius:999px;background:none;color:var(--text);font:inherit;font-size:13px;line-height:1.15;cursor:pointer}
+.pgseg button[aria-pressed=true]{background:var(--panel);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.pgseg button:disabled{opacity:.5;cursor:default}
+.pgseg small{display:block;font-size:9px;font-weight:400}

@@ -35,3 +35,9 @@
 .mtgs{display:flex;flex-wrap:wrap;gap:6px}
 .mtg{border-radius:999px;font-size:12.5px;padding:7px 12px;opacity:.55}
 .mtg.on{opacity:1;border-color:var(--sage);background:color-mix(in srgb,var(--sage) 18%,var(--panel))}
+/* Val med flera lägen (layout på översikten) */
+.srow.spick{flex-wrap:wrap}
+.pseg{flex:none;display:flex;gap:2px;padding:3px;border-radius:999px;background:color-mix(in srgb,var(--text) 9%,transparent)}
+.pseg button{appearance:none;border:0;background:none;color:var(--muted);font:inherit;font-size:12px;padding:6px 12px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.pseg button[aria-pressed=true]{background:var(--panel);color:var(--text);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+@media (max-width:700px){.pseg{width:100%}.pseg button{flex:1;padding:7px 6px;white-space:normal}}

@@ -416,7 +416,7 @@ function validPlan(p) {
 // Inställningar som gäller alla skärmar (data/settings.json). Bara kända nycklar med giltiga värden sparas.
 const SETTINGS_FILE = join(DATA_DIR, 'settings.json');
 const SETTINGS_DEF = {
-  value_colors: { type: 'bool', def: true }, solar_shimmer: { type: 'bool', def: true }, effects: { type: 'bool', def: true }, kiosk_people: { type: 'bool', def: true }, menu_icons: { type: 'bool', def: false }, weather_fx: { type: 'bool', def: true }, box_pills: { type: 'bool', def: false }, energy_band: { type: 'bool', def: false },
+  value_colors: { type: 'bool', def: true }, solar_shimmer: { type: 'bool', def: true }, effects: { type: 'bool', def: true }, kiosk_people: { type: 'bool', def: true }, menu_icons: { type: 'bool', def: false }, weather_fx: { type: 'bool', def: true }, box_pills: { type: 'bool', def: false }, box_layout: { type: 'pick', def: 'standard', opts: ['standard', 'band', 'four'] },
   house_low_kw: { type: 'num', def: 1, min: 0, max: 50 }, house_high_kw: { type: 'num', def: 3, min: 0, max: 50 }, house_max_kw: { type: 'num', def: 6, min: 0, max: 50 },
   import_high_kw: { type: 'num', def: 2, min: 0, max: 50 }, import_max_kw: { type: 'num', def: 5, min: 0, max: 50 },
   // dolda mediaenheter (Patrik 2026-11-20): bara entiteter från house.media i config
@@ -429,6 +429,7 @@ function cleanSettings(o) {
   for (const [k, d] of Object.entries(SETTINGS_DEF)) {
     const v = o && o[k];
     if (d.type === 'bool' && typeof v === 'boolean') out[k] = v;
+    if (d.type === 'pick' && d.opts.includes(v)) out[k] = v;
     if (d.type === 'num' && typeof v === 'number' && Number.isFinite(v) && v >= d.min && v <= d.max) out[k] = Math.round(v * 10) / 10;
     if (d.type === 'ids' && Array.isArray(v)) {
       const M = (CONFIG.house && CONFIG.house.media) || {}, ok = new Set([...(M.players || []), ...(M.groups || []), ...((M.ma && M.ma.players) || []), ...((M.ma && M.ma.groups) || [])].map(p => p.entity));

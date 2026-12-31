@@ -121,7 +121,7 @@
 
   // ---------- Rutornas innehåll ----------
   // Inställningar från inställningssidan (gäller alla skärmar), hämtas vid start och varje minut
-  let SET = { value_colors: true, solar_shimmer: true, effects: true, kiosk_people: true, menu_icons: false, weather_fx: true, box_pills: false, energy_band: false, house_low_kw: 1, house_high_kw: 3, house_max_kw: 6, import_high_kw: 2, import_max_kw: 5, media_hidden: [], match_hidden: [] };
+  let SET = { value_colors: true, solar_shimmer: true, effects: true, kiosk_people: true, menu_icons: false, weather_fx: true, box_pills: false, box_layout: 'standard', house_low_kw: 1, house_high_kw: 3, house_max_kw: 6, import_high_kw: 2, import_max_kw: 5, media_hidden: [], match_hidden: [] };
   async function loadSettings() {
     try { const r = await fetch('api/settings', { cache: 'no-store' }); if (r.ok) { SET = { ...SET, ...(await r.json()) }; applyFx(); document.body.classList.toggle('pills', !!SET.box_pills); if (!SET.box_pills) openPill = null; refresh(); } } catch {}
   }
@@ -611,20 +611,62 @@
         <span>Köpt<b>${nf(inn)} kWh</b></span><span>Sålt<b>${nf(out)} kWh</b></span></div>`;
   }
 
+  // Elprisgraf som i HA-kortet price-graph-card: trappsteg, idag och imorgon efter varandra, färg efter prisnivå,
+  // bleka passerade timmar, nu-punkt och lägst/högst. view: today | tomorrow | both. Ritas i en fast viewBox (W×H).
+  function priceGraph(today, tom, o = {}) {
+    const view = !tom.length ? 'today' : o.view || 'both', W = o.W || 300, H = o.H || 120, id = o.id || 'pg';
+    const m0 = new Date(); m0.setHours(0, 0, 0, 0);
+    const day = (arr, d) => { const t0 = new Date(m0); t0.setDate(t0.getDate() + d); const t1 = new Date(t0); t1.setDate(t1.getDate() + 1); const len = (t1 - t0) / arr.length;
+      return arr.map((v, i) => ({ s: t0.getTime() + i * len, e: t0.getTime() + (i + 1) * len, v })); };
+    const pts = view === 'today' ? day(today, 0) : view === 'tomorrow' ? day(tom, 1) : day(today, 0).concat(day(tom, 1));
+    if (!pts.length) return '<div class="s">Inga priser</div>';
+    const t0 = pts[0].s, t1 = pts[pts.length - 1].e, f = n => n.toFixed(1);
+    const fs = o.fs || 10, L = fs * 2.6, R = 4, T = fs * 2.4, B = fs * 2;
+    const X = t => L + (t - t0) / (t1 - t0) * (W - L - R);
+    const vals = pts.map(p => p.v), top = Math.max(...vals), bottom = Math.min(0, ...vals);
+    const step = [0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10, 20].find(x => (top - bottom) / x <= (o.ticks || 5)) || 50;
+    const yMax = Math.max(step, Math.ceil((top + step * 0.1) / step) * step), yMin = Math.floor(bottom / step) * step;
+    const Y = v => T + (yMax - v) / (yMax - yMin) * (H - T - B);
+    // Samma gränser som HA-kortet (kan ändras med config.house.price_levels: [billigt, dyrt, mycket dyrt])
+    const [lo0, hi0, vh0] = (cfg.price_levels || [1.0, 1.75, 2.75]).map(Number);
+    const CY = '#5DCAD8', AMB = '#EF9F27', RED = '#E24B4A', at = v => Math.max(0, Math.min(1, (yMax - v) / (yMax - yMin)));
+    const stops = [[vh0 + 0.25, RED, .4], [vh0, AMB, .36], [hi0, AMB, .3], [lo0 + (hi0 - lo0) * .25, CY, .2], [0, CY, .02]].map(([v, c, a]) => [at(v), c, a]);
+    const grad = (gid, area) => `<linearGradient id="${gid}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${T}" y2="${H - B}">${stops.map(([q, c, a]) => `<stop offset="${q.toFixed(4)}" stop-color="${c}"${area ? ` stop-opacity="${a}"` : ''}/>`).join('')}</linearGradient>`;
+    const d = pts.map((p, i) => `${i ? 'V' : `M${f(X(p.s))} `}${f(Y(p.v))}H${f(X(p.e))}`).join('');
+    const area = `${d}V${f(Y(0))}H${f(X(pts[0].s))}Z`;
+    let ax = '';
+    for (let i = 0; i <= Math.round((yMax - yMin) / step); i++) { const v = yMin + i * step;
+      ax += `<line class="pgg" x1="${L}" x2="${W - R}" y1="${f(Y(v))}" y2="${f(Y(v))}"/><text x="${L - 5}" y="${f(Y(v) + fs * .35)}" text-anchor="end">${nf(v, step === 0.25 ? 2 : step < 1 ? 1 : 0)}</text>`; }
+    ax += `<text x="${L - 5}" y="${f(T - fs * 1.3)}" text-anchor="end">kr</text>`;
+    const days = view === 'both' ? 2 : 1, every = o.every || (days === 2 ? (W < 560 ? 6 : 4) : (W < 300 ? 6 : 4));
+    for (let k = 0; k < days; k++) {
+      const m = new Date(t0); m.setDate(m.getDate() + k); const m1 = new Date(m); m1.setDate(m1.getDate() + 1);
+      for (let h = 0; h < 24; h += every) { const x = X(new Date(m).setHours(h)); ax += `<text x="${f(x)}" y="${H - fs * .45}" text-anchor="${h || k ? 'middle' : 'start'}">${String(h).padStart(2, '0')}</text>`; }
+      ax += `<text class="pgd" x="${f((X(m.getTime()) + X(m1.getTime())) / 2)}" y="${f(T - fs * 1.3)}" text-anchor="middle">${view === 'tomorrow' || k ? 'Imorgon' : 'Idag'}</text>`;
+      if (k) ax += `<line class="pgs" x1="${f(X(m.getTime()))}" x2="${f(X(m.getTime()))}" y1="${f(T - fs * .8)}" y2="${H - B}"/>`;
+    }
+    const now = Date.now(), find = t => pts.find(p => t >= p.s && t < p.e), cur = find(now);
+    const xNow = Math.max(L, Math.min(W - R, X(now)));
+    const lo = pts.reduce((a, p) => p.v < a.v ? p : a), hi = pts.reduce((a, p) => p.v > a.v ? p : a);
+    const mark = (p, up) => { const x = X((p.s + p.e) / 2), y = Y(p.v), tx = Math.max(L + 13, Math.min(W - R - 13, x)), below = !up && y + fs * 1.6 < H - B;
+      return `<circle cx="${f(x)}" cy="${f(y)}" r="2.5" class="pgm"/><text class="pge" x="${f(tx)}" y="${f(below ? y + fs * 1.4 : y - fs * .7)}" text-anchor="middle">${nf(p.v, 2)}</text>`; };
+    const hov = o.hover != null ? find(o.hover) : null;
+    const dot = (x, v, halo) => `${halo ? `<circle cx="${f(x)}" cy="${f(Y(v))}" r="${fs * 1.2}" fill="url(#${id}l)" opacity=".3"/>` : ''}<circle cx="${f(x)}" cy="${f(Y(v))}" r="${fs * .5}" fill="url(#${id}l)" class="pgdot"/>`;
+    const vline = (x, w) => `<line class="pgv" x1="${f(x)}" x2="${f(x)}" y1="${T}" y2="${H - B}" stroke-width="${w}"/>`;
+    const svg = `<svg class="pgraph" viewBox="0 0 ${W} ${H}" data-t0="${t0}" data-t1="${t1}" data-l="${L}" data-r="${R}" role="img" aria-label="Elpris, lägst ${nf(lo.v, 2)} kr, högst ${nf(hi.v, 2)} kr" style="--pfs:${fs}px">
+      <defs>${grad(id + 'l', false)}${grad(id + 'a', true)}<clipPath id="${id}p"><rect x="0" y="0" width="${f(xNow)}" height="${H}"/></clipPath><clipPath id="${id}n"><rect x="${f(xNow)}" y="0" width="${f(W - xNow)}" height="${H}"/></clipPath></defs>
+      ${ax}${[['p', .45], ['n', 1]].map(([k, op]) => `<g clip-path="url(#${id}${k})" opacity="${op}"><path d="${area}" fill="url(#${id}a)"/><path d="${d}" fill="none" stroke="url(#${id}l)" stroke-width="2" stroke-linejoin="round"/></g>`).join('')}
+      ${cur ? vline(X(now), 2) : ''}${hov ? '' : mark(hi, true) + (lo.v < hi.v ? mark(lo, false) : '')}${cur ? dot(X(now), cur.v, !hov) : ''}
+      ${hov ? vline(X((hov.s + hov.e) / 2), 1) + dot(X((hov.s + hov.e) / 2), hov.v, false) : ''}</svg>`;
+    const info = hov || cur, tm = t => new Date(t).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
+    const read = info ? `${hov && days === 2 ? (hov.s >= new Date(t0).setDate(new Date(t0).getDate() + 1) ? 'Imorgon ' : 'Idag ') : hov ? '' : 'Nu '}${tm(info.s)}–${tm(info.e)}<b>${nf(info.v, 2)} kr</b>` : '';
+    return o.read ? { svg, read } : svg;
+  }
   function priceSpark(arr, tom = []) {
     if (!arr.length) return '<div class="s">Inga priser</div>';
-    const all = arr.concat(tom);
-    const W = 100, H = 40, n = arr.length, lo = Math.min(...all), hi = Math.max(...all);
-    const x = (i, m = n) => i / (m - 1) * W, y = v => H - (hi === lo ? .5 : (v - lo) / (hi - lo)) * (H - 4) - 2;
-    let d = ''; arr.forEach((v, i) => { d += `${i ? 'L' : 'M'}${x(i).toFixed(2)},${y(v).toFixed(2)}`; });
-    // Morgondagens priser ritas streckat ovanpå samma 00–24-axel
-    let dt = ''; tom.forEach((v, i) => { dt += `${i ? 'L' : 'M'}${x(i, tom.length).toFixed(2)},${y(v).toFixed(2)}`; });
-    const now = new Date(), idx = (now.getHours() * 60 + now.getMinutes()) / 1440 * (n - 1);
-    return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
-      ${dt ? `<path class="tm" d="${dt}"/>` : ''}<path class="ar" d="${d}L${W},${H}L0,${H}Z"/><path class="ln" d="${d}"/>
-      <line class="now" x1="${x(idx)}" x2="${x(idx)}" y1="0" y2="${H}"/></svg>
-      <div class="lohi"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
-      <div class="lohi"><span>Lägst ${nf(lo, 2)}</span><span class="hi">Högst ${nf(hi, 2)}</span></div>`;
+    const all = arr.concat(tom), lo = Math.min(...all), hi = Math.max(...all);
+    return priceGraph(arr, tom, { id: 'pgb', W: 300, H: 104, fs: 10, ticks: 4, every: 6 }) +
+      `<div class="lohi"><span>Lägst ${nf(lo, 2)}</span><span class="hi">Högst ${nf(hi, 2)}</span></div>`;
   }
 
   // ---------- Rendera rutor ----------
@@ -651,7 +693,7 @@
   }
   function placeBoxes() {
     for (const el of boxesEl.children) {
-      const b = layout.boxes[el.dataset.id] || DEFAULT.boxes[el.dataset.id];
+      const b = (fourWas && FOUR[el.dataset.id]) || layout.boxes[el.dataset.id] || DEFAULT.boxes[el.dataset.id];
       el.style.left = b.x + '%'; el.style.top = b.y + '%';
     }
     fitBoxes();
@@ -660,7 +702,7 @@
   function fitBoxes() {
     const H = boxesEl.clientHeight; if (!H || editing) return;
     for (const el of boxesEl.children) {
-      const b = layout.boxes[el.dataset.id] || DEFAULT.boxes[el.dataset.id];
+      const b = (fourWas && FOUR[el.dataset.id]) || layout.boxes[el.dataset.id] || DEFAULT.boxes[el.dataset.id];
       // EV6-rutan utan sparad plats läggs direkt ovanför laddboxen, var den än står
       if (b.auto && el.dataset.id === 'ev6') {
         const ladd = boxesEl.querySelector('.box[data-id="ladd"]'), lb = layout.boxes.ladd;
@@ -686,13 +728,17 @@
     const sub = r.s || (io && io[1] != null ? `${io[2]} ${nf(io[1])} kWh` : '');
     return { v: r.v, u: r.u, s: (r.title || def.title) + (sub ? ' · ' + sub : '') };
   }
-  // Energiraden (inställningen energy_band, bara översikten): sol, batteri, huset och elnät som stora rutor
-  // ovanför fotot med pilar för flödet. Resten blir kapslar på fotot.
+  // Layout på översikten (inställningen box_layout, inte kiosken):
+  //  band = sol, batteri, huset och elnät som stora rutor i en rad ovanför fotot med pilar för flödet,
+  //  four = samma fyra som stora rutor på fotot med streck till huset. Resten blir kapslar i båda.
   const BAND = ['sol', 'batt', 'hus', 'nat'];
-  const bandOn = () => !!SET.energy_band && !!$('eband');
+  const bandOn = () => SET.box_layout === 'band' && !!$('eband');
+  const fourOn = () => SET.box_layout === 'four' && !document.body.classList.contains('kiosk') && !editing;
+  const FOUR = { nat: { x: 24, y: 3 }, sol: { x: 48, y: 3 }, batt: { x: 76, y: 12 }, hus: { x: 38, y: 64 } };
+  let fourWas = null;
   function renderBand() {
     const eb = $('eband'); if (!eb) return;
-    const on = bandOn(); document.body.classList.toggle('band', on); document.body.classList.toggle('pills', !!SET.box_pills || on);
+    const on = bandOn(); document.body.classList.toggle('band', on); document.body.classList.toggle('pills', !!SET.box_pills || on || fourOn());
     if (eb.hidden === on) eb.hidden = !on;
     if (!on) { eb._h = ''; return; }
     const ids = BAND.filter(id => id !== 'batt' || cfg.battery);
@@ -719,8 +765,10 @@
   document.addEventListener('click', e => { const t = e.target.closest('.etile'); if (t && t.dataset.drawer) openDrawer(t.dataset.drawer); });
   function renderBoxes() {
     renderBand();
-    const band = bandOn() && !editing;
-    const y0 = window.scrollY, pills = (!!SET.box_pills || band) && !editing;
+    const band = bandOn() && !editing, four = fourOn();
+    document.body.classList.toggle('four', four);
+    if (four !== fourWas) { fourWas = four; placeBoxes(); }
+    const y0 = window.scrollY, pills = (!!SET.box_pills || band || four) && !editing;
     for (const el of boxesEl.children) {
       const def = BOX[el.dataset.id], r = def.render();
       el._flow = r.flow || null;
@@ -732,7 +780,8 @@
       // Liten ikon framför rubriken; väderrutan får ikonen för aktuellt väder
       const id = el.dataset.id;
       const ic = id === 'vader' ? (st(cfg.outdoor) ? wxIcon(st(cfg.outdoor).state, 'bi wx') : '') : BOX_ICON[id];
-      const pl = pills ? pillOf(id, def, r) : null;
+      const big = four && BAND.includes(id); el.classList.toggle('big', big);
+      const pl = pills && !big ? pillOf(id, def, r) : null;
       if (pl) html = `<div class="pline"><span class="pico">${ic || ''}</span><span class="ptxt"><b class="v${r.vc ? ' ' + r.vc : ''}">${pl.v}<small>${esc(pl.u)}</small></b><em>${esc(pl.s)}</em></span></div><div class="pfull">${html}</div>`;
       el.classList.toggle('pill', !!pl); el.classList.toggle('open', !!pl && openPill === id);
       if (html === el._html && ic === el._ic) continue;
@@ -918,7 +967,7 @@
     let out = '';
     for (const el of boxesEl.children) {
       const b = layout.boxes[el.dataset.id];
-      if (!b || !b.anchor || el.hidden) continue;
+      if (!b || !b.anchor || el.hidden || (fourWas && el.classList.contains('pill'))) continue;
       const r = el.getBoundingClientRect();
       const bx = r.left - sr.left, by = r.top - sr.top, bw = r.width, bh = r.height;
       // Beskuren bild (kioskens 10"-läge): punkterna ligger i fotots koordinater, rutorna i den synliga ytan
@@ -1785,14 +1834,32 @@
     if (!d) return '';
     return `<div class="ptiles">${ptile('Lägst', nf(d.lo, 2), 'kl ' + d.loAt, 'lo')}${ptile('Snitt', nf(d.avg, 2), 'Mitt ' + nf(d.mid, 2) + ' kr')}${ptile('Högst', nf(d.hi, 2), 'kl ' + d.hiAt, 'hi')}${extra}</div>`;
   }
+  // Elprisgrafen i panelen: Idag / Imorgon / 2 dagar (sparas per enhet, utom Imorgon), peka för pris
+  let pgView = (() => { try { return localStorage.getItem('obs-pgview') || 'both'; } catch { return 'both'; } })();
+  function pgBlock(today, tom) {
+    const view = tom.length ? pgView : 'today', g = priceGraph(today, tom, { id: 'pgd', W: 420, H: 210, fs: 10.5, view, read: true });
+    return `<div class="dchart pgblk"><div class="pghead"><span>Pris över dygnet</span><span class="pgread">${g.read}</span></div><div class="pgplot">${g.svg}</div>
+      <div class="pgseg" role="group" aria-label="Välj dag">${[['today', 'Idag'], ['tomorrow', 'Imorgon'], ['both', '2 dagar']].map(([v, l]) => `<button type="button" data-pgv="${v}" aria-pressed="${v === view}" ${!tom.length && v !== 'today' ? 'disabled' : ''}>${l}${!tom.length && v === 'tomorrow' ? '<small>Kommer ca 13</small>' : ''}</button>`).join('')}</div></div>`;
+  }
+  function pgHover(plot, x) {
+    const blk = plot.closest('.pgblk'), svg = plot.querySelector('svg'); if (!svg || !blk) return;
+    const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal, t0 = +svg.dataset.t0, t1 = +svg.dataset.t1, L = +svg.dataset.l, R = +svg.dataset.r;
+    let t = null;
+    if (x != null) { const vx = (x - r.left) / r.width * vb.width; t = Math.max(t0, Math.min(t1 - 1, t0 + (vx - L) / (vb.width - L - R) * (t1 - t0))); }
+    const { today, tom } = priceDays(), g = priceGraph(today, tom, { id: 'pgd', W: 420, H: 210, fs: 10.5, view: tom.length ? pgView : 'today', read: true, hover: t });
+    plot.innerHTML = g.svg; blk.querySelector('.pgread').innerHTML = g.read;
+  }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-pgv]'); if (!b) return; e.stopPropagation(); pgView = b.dataset.pgv; if (pgView !== 'tomorrow') try { localStorage.setItem('obs-pgview', pgView); } catch {} lastRich = null; renderDrawerStats(); });
+  ['pointerdown', 'pointermove'].forEach(n => document.addEventListener(n, e => { const p = e.target.closest && e.target.closest('.pgplot'); if (p) pgHover(p, e.clientX); }));
+  document.addEventListener('pointerout', e => { const p = e.target.closest && e.target.closest('.pgplot'); if (p && !p.contains(e.relatedTarget)) pgHover(p, null); });
   function priceRich() {
     const { today, tom } = priceDays(), dt = dayStats(today), dm = dayStats(tom);
     const start = new Date(); start.setHours(0, 0, 0, 0);
     const pts = (arr, off) => arr.map((v, i) => [start.getTime() + off + i * 86400000 / arr.length, v]);
     const tomTile = dm && dt ? ptile('Imorgon', nf(dm.avg, 2), pctTxt(dm.avg, dt.avg) + ' mot idag', dm.avg > dt.avg ? 'hi' : 'lo') : '';
-    let h = `<div class="eyebrow">Idag</div>${priceTiles(dt, tomTile)}` + (today.length ? chartBlock('Elpris idag (kr/kWh)', pts(today, 0), TC('orange'), 1, 'kr', true) : '');
+    let h = `<div class="eyebrow">Idag</div>${priceTiles(dt, tomTile)}` + (today.length ? pgBlock(today, tom) : '');
     h += `<div class="pday"><div class="eyebrow">Imorgon</div>` + (dm
-      ? priceTiles(dm, dt ? ptile('Mot idag', (dm.avg >= dt.avg ? '+' : '−') + nf(Math.abs(dm.avg - dt.avg), 2), pctTxt(dm.avg, dt.avg) + ' i snitt', dm.avg > dt.avg ? 'hi' : 'lo') : '') + chartBlock('Elpris imorgon (kr/kWh)', pts(tom, 86400000), TC('gold'), 1, 'kr', true)
+      ? priceTiles(dm, dt ? ptile('Mot idag', (dm.avg >= dt.avg ? '+' : '−') + nf(Math.abs(dm.avg - dt.avg), 2), pctTxt(dm.avg, dt.avg) + ' i snitt', dm.avg > dt.avg ? 'hi' : 'lo') : '')
       : '<p class="dnote">Morgondagens priser kommer vid 13-tiden.</p>') + '</div>';
     const A = cfg.ai;
     if (A) {
