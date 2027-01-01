@@ -4,7 +4,7 @@
   'use strict';
   // Temafärg från CSS-variabel (temat sätts av theme.js)
   const TC = n => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim() || '#888';
-  const VERSION = '0.69.0';
+  const VERSION = '0.75.0';
   const $ = id => document.getElementById(id);
   const stage = $('stage'), boxesEl = $('boxes'), hot = $('hot'), wires = $('wires'), handles = $('handles');
   const SVGNS = 'http://www.w3.org/2000/svg';
@@ -58,7 +58,8 @@
   const nf = (v, d = 1) => v == null ? '–' : v.toLocaleString('sv-SE', { minimumFractionDigits: d, maximumFractionDigits: d });
   const kw = w => w == null ? '–' : nf(Math.abs(w) / 1000, 2);
   // Hembatteriet: positiv effekt = laddar (power_sign -1 vänder tecknet om sensorn räknar tvärtom)
-  const battW = () => { const B = cfg.battery, w = B ? num(B.power) : null; return w == null ? null : w * (B.power_sign === -1 ? -1 : 1); };
+  const battSleep = () => !!(cfg.battery && window.ObsBatt && window.ObsBatt.asleep(cfg.battery, st));
+  const battW = () => { const B = cfg.battery, w = B && !battSleep() ? num(B.power) : null; return w == null ? null : w * (B.power_sign === -1 ? -1 : 1); };
   const battMode = w => w == null ? null : w > 40 ? 'in' : w < -40 ? 'out' : null;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const time = iso => iso ? new Date(iso).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }) : '–';
@@ -205,24 +206,34 @@
     ladd: { title: 'Laddbox', drawer: 'charger', render() {
       const w = num(cfg.charger), cs = st(CHC.car_state), kwh = num(CHC.session_kwh);
       const lbl = cs ? (CAR_STATE[cs.state] || cs.state) : (w > 50 ? 'Laddar' : 'Laddar inte');
-      return { v: kw(w), u: 'kW', s: lbl, s2: kwh != null ? `Laddat ${nf(kwh)} kWh` : '',
+      // Innan laddningen börjat visas planen i stället för 0,0 kWh (0.69.0)
+      const d = window.ObsLadd ? window.ObsLadd.read(CHC, st) : {}, rw = window.ObsLadd && window.ObsLadd.reward(CHC, st);
+      const tag = rw && rw.active ? ['Grid', `Grid Rewards: ${rw.line}`] : null; // liten markering medan ett pass pågår (0.71.0)
+      if (d.unstarted && !(w > 50)) {
+        const from = window.ObsLadd.starts(d);
+        return { tag, v: kw(w), u: 'kW', s: d.kwh != null ? `${nf(d.kwh)} kWh planerat` : 'Ansluten', s2: from ? from : d.kwh != null ? 'Planerad nu' : 'Inte börjat', flow: null };
+      }
+      return { tag, v: kw(w), u: 'kW', s: rw && rw.paused && d.plugged && !(w > 50) ? 'Pausas av Tibber' : lbl, s2: kwh != null ? `Laddat ${nf(kwh)} kWh` : '',
         flow: w > 50 ? { cls: '', dir: 'in', w } : null };
     } },
     batt: { title: 'Batteri', drawer: 'battery', render() {
       const B = cfg.battery; if (!B) return { hide: true, custom: '' };
-      const soc = num(B.soc), w = battW(), mode = battMode(w);
-      const lbl = mode === 'in' ? `Laddar ${kw(w)} kW` : mode === 'out' ? `Ger huset ${kw(w)} kW` : soc != null && soc <= (B.min_soc ?? 10) + 0.5 ? 'Vilar (lägsta nivå)' : 'Vilar';
-      const inn = num(B.charged_today), out = num(B.used_today);
-      return { v: soc == null ? '–' : Math.round(soc), u: '%', s: lbl, s2: inn != null || out != null ? `Idag in ${nf(inn)} · ut ${nf(out)} kWh` : '', soc, socLabel: false, vc: mode === 'in' ? 'saved' : '',
+      const d = window.ObsBatt ? window.ObsBatt.read(B, st) : null; // planen (0.72.0)
+      const soc = num(B.soc) ?? (d ? d.pct : null), w = battW(), mode = battMode(w);
+      const rest = battSleep() ? 'Viloläge' : w == null ? 'Okänd effekt' : soc != null && soc <= (B.min_soc ?? 10) + 0.5 ? 'Vilar (lägsta nivå)' : 'Vilar';
+      const lbl = mode === 'in' ? `Laddar ${kw(w)} kW` : mode === 'out' ? `Ger huset ${kw(w)} kW` : rest;
+      const inn = num(B.charged_today), out = num(B.used_today), nx = d ? window.ObsBatt.next(d, mode) : null;
+      const r = { v: soc == null ? '–' : Math.round(soc), u: '%', s: lbl, s2: nx && nx.row ? nx.row : inn != null || out != null ? `Idag in ${nf(inn)} · ut ${nf(out)} kWh` : '', soc, socLabel: false, vc: mode === 'in' ? 'saved' : '',
         flow: mode ? { cls: mode === 'in' ? 'sol' : 'grid', dir: mode, w } : null };
+      return nx && nx.event ? { ...r, u: `% · ${rest.replace(/ \(.*/, '').toLowerCase()}`, s: nx.event, sc: 'two', s2: '' } : r;
     } },
     ev6: { title: 'EV6', drawer: 'car', render() {
       const soc = num(CARC.soc_kia || CARC.soc || cfg.ev_soc), range = num(CARC.range), chg = st(CARC.charging), plug = st(CARC.plug);
       // Laddboxen vet oftast före Kia-molnet om bilen laddar eller är ansluten
       const cs = st(CHC.car_state) ? st(CHC.car_state).state : null;
       const charging = (chg && chg.state === 'on') || cs === 'Charging';
-      const plugged = (plug && plug.state === 'on') || (cs && cs !== 'Idle');
-      return { v: soc == null ? '–' : Math.round(soc), u: '%', s: `${range == null ? '–' : Math.round(range)} km räckvidd`, s2: charging ? 'Laddar' : plugged ? 'Ansluten' : 'Inte ansluten', soc, socLabel: false,
+      const plugged = (plug && plug.state === 'on') || (cs && cs !== 'Idle'), lim = num(CARC.ac_limit);
+      return { v: soc == null ? '–' : Math.round(soc), u: '%', s: `${range == null ? '–' : Math.round(range)} km räckvidd`, s2: (charging ? 'Laddar' : plugged ? 'Ansluten' : 'Inte ansluten') + (lim != null ? ` · gräns ${Math.round(lim)} %` : ''), soc, mark: lim, socLabel: false,
         flow: charging ? { cls: '', dir: 'in', w: num(cfg.charger) || 3000 } : null };
     } },
     vader: { title: 'Ute / nu', cls: 'weather', drawer: 'weather', render() {
@@ -693,7 +704,7 @@
   }
   function placeBoxes() {
     for (const el of boxesEl.children) {
-      const b = (fourWas && FOUR[el.dataset.id]) || layout.boxes[el.dataset.id] || DEFAULT.boxes[el.dataset.id];
+      const b = posOf(el.dataset.id);
       el.style.left = b.x + '%'; el.style.top = b.y + '%';
     }
     fitBoxes();
@@ -702,10 +713,10 @@
   function fitBoxes() {
     const H = boxesEl.clientHeight; if (!H || editing) return;
     for (const el of boxesEl.children) {
-      const b = (fourWas && FOUR[el.dataset.id]) || layout.boxes[el.dataset.id] || DEFAULT.boxes[el.dataset.id];
+      const b = posOf(el.dataset.id);
       // EV6-rutan utan sparad plats läggs direkt ovanför laddboxen, var den än står
       if (b.auto && el.dataset.id === 'ev6') {
-        const ladd = boxesEl.querySelector('.box[data-id="ladd"]'), lb = layout.boxes.ladd;
+        const ladd = boxesEl.querySelector('.box[data-id="ladd"]'), lb = posOf('ladd');
         if (ladd && lb) { const bottom = Math.min(Math.min(lb.y, ladd.offsetTop / H * 100) - 1.5, b.anchor[1] - 4); b.x = lb.x; b.y = Math.max(0, bottom - el.offsetHeight / H * 100); }
       }
       const maxTop = (H - el.offsetHeight) / H * 100 - 1.5;
@@ -732,13 +743,28 @@
   //  band = sol, batteri, huset och elnät som stora rutor i en rad ovanför fotot med pilar för flödet,
   //  four = samma fyra som stora rutor på fotot med streck till huset. Resten blir kapslar i båda.
   const BAND = ['sol', 'batt', 'hus', 'nat'];
-  const bandOn = () => SET.box_layout === 'band' && !!$('eband');
-  const fourOn = () => SET.box_layout === 'four' && !document.body.classList.contains('kiosk') && !editing;
-  const FOUR = { nat: { x: 24, y: 3 }, sol: { x: 48, y: 3 }, batt: { x: 76, y: 12 }, hus: { x: 38, y: 64 } };
-  let fourWas = null;
+  // I kiosken finns ingen rad ovanför bilden: där ligger energirutorna på bilden även med Energiraden överst.
+  const KIOSK = document.body.classList.contains('kiosk');
+  const mode = () => { const m = SET.box_layout || 'standard'; return KIOSK && m === 'band' ? 'four' : m; };
+  const bandOn = () => mode() === 'band' && !!$('eband');
+  const fourOn = () => mode() === 'four';
+  // Standardplatser i Fyra stora: de stora rutorna runt huset, kapslarna längs kanterna så att inget hamnar under en stor ruta
+  const FOUR = { nat: { x: 24, y: 3 }, sol: { x: 48, y: 3 }, batt: { x: 76, y: 12 }, hus: { x: 38, y: 64 },
+    vader: { x: 1.5, y: 27 }, ftx: { x: 1.5, y: 36 }, vv: { x: 1.5, y: 45 }, elpris: { x: 1.5, y: 64 }, kostnad: { x: 1.5, y: 76 },
+    vp: { x: 84, y: 3 }, ev6: { x: 84, y: 45 }, ladd: { x: 84, y: 60 }, kamin: { x: 62, y: 78 }, match: { x: 62, y: 88 } };
+  let fourWas = null, modeWas = null;
+  // Varje layout har egna platser för rutorna (layout.views[läge][id] = {x, y}); punkterna på huset delas.
+  // Vanlig använder layout.boxes som förut. Saknas en plats gäller Fyra-standarden och sedan den vanliga platsen.
+  function posOf(id) {
+    const m = mode(), own = m !== 'standard' && layout.views && layout.views[m] && layout.views[m][id];
+    const b = layout.boxes[id] || DEFAULT.boxes[id];
+    if (m === 'standard') return b;
+    return own || (m === 'four' && FOUR[id]) || b;
+  }
   function renderBand() {
-    const eb = $('eband'); if (!eb) return;
-    const on = bandOn(); document.body.classList.toggle('band', on); document.body.classList.toggle('pills', !!SET.box_pills || on || fourOn());
+    const eb = $('eband'), on = bandOn();
+    document.body.classList.toggle('band', on); document.body.classList.toggle('pills', !!SET.box_pills || on || fourOn());
+    if (!eb) return;
     if (eb.hidden === on) eb.hidden = !on;
     if (!on) { eb._h = ''; return; }
     const ids = BAND.filter(id => id !== 'batt' || cfg.battery);
@@ -765,18 +791,18 @@
   document.addEventListener('click', e => { const t = e.target.closest('.etile'); if (t && t.dataset.drawer) openDrawer(t.dataset.drawer); });
   function renderBoxes() {
     renderBand();
-    const band = bandOn() && !editing, four = fourOn();
+    const band = bandOn(), four = fourOn();
     document.body.classList.toggle('four', four);
-    if (four !== fourWas) { fourWas = four; placeBoxes(); }
-    const y0 = window.scrollY, pills = (!!SET.box_pills || band || four) && !editing;
+    if (four !== fourWas || mode() !== modeWas) { fourWas = four; modeWas = mode(); placeBoxes(); if (editing) buildHandles(); }
+    const y0 = window.scrollY, pills = !!SET.box_pills || band || four;
     for (const el of boxesEl.children) {
       const def = BOX[el.dataset.id], r = def.render();
       el._flow = r.flow || null;
       const hide = (!!r.hide && !editing) || (band && BAND.includes(el.dataset.id)); if (el.hidden !== hide) el.hidden = hide;
       let html;
       if (r.custom) html = r.custom;
-      else html = `<div class="k">${esc(r.title || def.title)}</div><div class="v${r.vc ? ' ' + r.vc : ''}">${r.v}<small>${r.u}</small></div>${r.g || ''}${r.io ? ioRow(r.io) : `<div class="s">${esc(r.s || '')}</div>`}${r.s2 ? `<div class="s s2">${esc(r.s2)}</div>` : ''}` +
-        (r.soc != null ? `<div class="soc"><span style="width:${Math.max(0, Math.min(100, r.soc))}%"></span></div>${r.socLabel === false ? '' : `<div class="s">EV6 ${Math.round(r.soc)} %</div>`}` : '');
+      else html = `<div class="k${r.tag ? ' tagged' : ''}">${esc(r.title || def.title)}${r.tag ? `<em title="${esc(r.tag[1])}">${esc(r.tag[0])}</em>` : ''}</div><div class="v${r.vc ? ' ' + r.vc : ''}">${r.v}<small>${r.u}</small></div>${r.g || ''}${r.io ? ioRow(r.io) : `<div class="s${r.sc ? ' ' + r.sc : ''}">${esc(r.s || '')}</div>`}${r.s2 ? `<div class="s s2">${esc(r.s2)}</div>` : ''}` +
+        (r.soc != null ? `<div class="soc"><span style="width:${Math.max(0, Math.min(100, r.soc))}%"></span>${r.mark != null ? `<i style="left:${Math.max(0, Math.min(100, r.mark))}%"></i>` : ''}</div>${r.socLabel === false ? '' : `<div class="s">EV6 ${Math.round(r.soc)} %</div>`}` : '');
       // Liten ikon framför rubriken; väderrutan får ikonen för aktuellt väder
       const id = el.dataset.id;
       const ic = id === 'vader' ? (st(cfg.outdoor) ? wxIcon(st(cfg.outdoor).state, 'bi wx') : '') : BOX_ICON[id];
@@ -867,7 +893,8 @@
       el.addEventListener('click', e => { if (editing) return; e.stopPropagation(); openDrawer('battery'); });
       stage.appendChild(el);
     }
-    const soc = num(B.soc), mode = battMode(battW());
+    const pl = window.ObsBatt && num(B.soc) == null ? window.ObsBatt.read(B, st) : null;
+    const soc = num(B.soc) ?? (pl ? pl.pct : null), mode = battMode(battW());
     el.style.setProperty('--soc', soc == null ? 0 : Math.max(0, Math.min(100, soc)) / 100);
     el.style.setProperty('--bh', (Number(B.img_height) || 10) + '%');
     el.style.setProperty('--bo', Number(B.img_opacity) || 0.55);
@@ -967,7 +994,7 @@
     let out = '';
     for (const el of boxesEl.children) {
       const b = layout.boxes[el.dataset.id];
-      if (!b || !b.anchor || el.hidden || (fourWas && el.classList.contains('pill'))) continue;
+      if (!b || !b.anchor || el.hidden) continue;
       const r = el.getBoundingClientRect();
       const bx = r.left - sr.left, by = r.top - sr.top, bw = r.width, bh = r.height;
       // Beskuren bild (kioskens 10"-läge): punkterna ligger i fotots koordinater, rutorna i den synliga ytan
@@ -2241,7 +2268,10 @@
   function startBoxDrag(e, id, el) {
     if (!editing) return;
     e.preventDefault(); el.setPointerCapture(e.pointerId);
-    const r = stage.getBoundingClientRect(), b = layout.boxes[id];
+    const r = stage.getBoundingClientRect(), m = mode(), cur = posOf(id);
+    // I Energiraden och Fyra stora sparas platsen bara för den layouten
+    let b = layout.boxes[id];
+    if (m !== 'standard') { const v = (layout.views = layout.views || {})[m] = layout.views[m] || {}; b = v[id] = v[id] || { x: cur.x, y: cur.y }; }
     const sx = e.clientX, sy = e.clientY, ox = b.x, oy = b.y;
     const move = ev => {
       b.x = round(ox + (ev.clientX - sx) / r.width * 100); b.y = round(oy + (ev.clientY - sy) / r.height * 100);
@@ -2448,6 +2478,7 @@
     if (l.locks && typeof l.locks === 'object') layout.locks = l.locks;
     if (l.temps && typeof l.temps === 'object') layout.temps = l.temps;
     if (l.title && typeof l.title === 'object') layout.title = l.title;
+    if (l.views && typeof l.views === 'object') layout.views = l.views;
     placeTitle();
     applyFx();
     if (fxOn()) { document.body.classList.add('fxboot'); setTimeout(() => document.body.classList.remove('fxboot'), 2600); }

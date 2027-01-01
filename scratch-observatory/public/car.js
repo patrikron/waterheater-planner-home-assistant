@@ -1,12 +1,14 @@
-// EV6-sidan: batteri, laddning, klimat, lås, karossen, körning, energi, plats, varningar och schema.
+// EV6-sidan, en ruta per ämne: laddning, klimat, batteri och räckvidd, bilens skick, körning och kontakt med bilen.
 // Styrningen går via servern, som bara släpper igenom vitlistade entiteter och skript.
 (() => {
   'use strict';
   // Temafärg från CSS-variabel (temat sätts av theme.js)
   const TC = n => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim() || '#888';
-  const VERSION = '0.12.1';
+  const VERSION = '0.73.0';
   const $ = id => document.getElementById(id);
-  let C = {}, states = {}, connected = false;
+  let C = {}, CH = {}, states = {}, connected = false;
+  // Laddplanen (laddplan.js) med laddboxens inställningar. Tibbers nivå är uppräknad och räknas tillbaka till bilens riktiga.
+  const plan = () => window.ObsLadd.read(CH, st), tibberSoc = () => plan().real(num(C.soc));
 
   // ---------- Hjälpare ----------
   const st = id => (id && connected) ? states[id] : undefined;
@@ -105,6 +107,17 @@
     }
   });
 
+  // Skriv bara om en ruta när innehållet ändrats, så att knappar och fokus inte byts ut under fingret
+  function put(el, html) {
+    if (el._html === html) return;
+    const a = document.activeElement, k = a && el.contains(a) ? [...el.querySelectorAll('button,a')].indexOf(a) : -1;
+    el._html = html; el.innerHTML = html;
+    if (k >= 0) { const b = el.querySelectorAll('button,a')[k]; if (b) b.focus({ preventScroll: true }); }
+  }
+  const head = (eyebrow, title, chip = '') => `<div class="wh"><div><div class="eyebrow">${eyebrow}</div><h3>${title}</h3></div>${chip}</div>`;
+  const WAKES = '<span class="chip">Väcker bilen</span>';
+  const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+
   // ---------- Hero ----------
   function carSvg(plugged, live) {
     return `<svg viewBox="0 0 240 110" class="carsvg ${live ? 'live' : ''}" aria-hidden="true">
@@ -118,15 +131,15 @@
     </svg>`;
   }
   function renderHero() {
-    const soc = num(C.soc_kia) ?? num(C.soc), kia = num(C.soc_kia), target = num(C.target_soc), ac = num(C.ac_limit);
+    const soc = num(C.soc_kia) ?? num(C.soc), ac = num(C.ac_limit);
     const plugged = on(C.plug) || (sv(C.charger_state) && sv(C.charger_state) !== 'Idle');
     const live = on(C.charging) || sv(C.charger_state) === 'Charging';
     const lock = sv(C.lock), loc = sv(C.location), eng = on(C.engine), clim = on(C.air_conditioner) || (sv(C.climate) && sv(C.climate) !== 'off');
     const openDoors = Object.values(C.doors || {}).filter(id => on(id)).length, openWin = Object.values(C.windows || {}).filter(id => on(id)).length;
     const warn = [...(C.warnings || []), ...(C.lamps || [])].filter(([id]) => on(id)).length + (on((C.tires || {}).all) ? 1 : 0);
-    const status = eng ? ['Motorn är på', 'heat'] : live ? ['Laddar', 'chg'] : plugged ? ['Inkopplad', 'chg'] : clim ? ['Klimatet är på', 'heat'] : loc === 'home' ? ['Står hemma', ''] : ['Borta', ''];
+    const status = eng ? ['Motorn är på', 'heat'] : live ? ['Laddar', 'chg'] : plugged ? ['Inkopplad', 'chg'] : clim ? ['Klimatet är på', 'heat'] : loc === 'home' ? ['Står hemma', ''] : loc ? ['Borta', ''] : ['Ingen kontakt med bilen', ''];
     const kwhLeft = soc != null ? soc / 100 * (+C.battery_kwh || 77.4) : null;
-    $('hero').innerHTML = `
+    put($('hero'), `
       <div class="carw"><img class="carimg" src="ev6.webp" alt="Kia EV6"></div>
       <div class="hmain">
         <div class="eyebrow">Batteri</div>
@@ -138,28 +151,27 @@
           ${openDoors ? `<span class="chip warn">${openDoors} dörr${openDoors > 1 ? 'ar' : ''} öppen</span>` : ''}
           ${openWin ? `<span class="chip warn">${openWin} fönster öppet</span>` : ''}
           ${on((C.doors || {}).trunk) ? '<span class="chip warn">Bakluckan öppen</span>' : ''}
-          ${warn ? `<span class="chip alarm">${warn} varning${warn > 1 ? 'ar' : ''}</span>` : '<span class="chip">Inga varningar</span>'}
+          ${warn ? `<span class="chip alarm">${warn} varning${warn > 1 ? 'ar' : ''}</span>` : [...(C.warnings || []), ...(C.lamps || [])].every(([id]) => on(id) == null) ? '' : '<span class="chip">Inga varningar</span>'}
         </div>
       </div>
       <div class="hside">
-        ${kv('Tibber säger', num(C.soc) == null ? '–' : Math.round(num(C.soc)), '%')}
-        ${kv('Mål', target == null ? '–' : Math.round(target), '%')}
-        ${kv('AC-gräns', nf(ac, 0), '%')}
-        ${kv('12 V', nf(num(C.battery_12v), 0), '%', num(C.battery_12v) != null && num(C.battery_12v) < 70 ? 'warnc' : '')}
+        ${kv('Laddgräns', nf(ac, 0), '%')}
+        ${kv('Räckvidd vid gränsen', nf(num(C.target_range_ac), 0), 'km')}
+        ${kv('Nästa avresa', esc(window.ObsLadd.nextDep(CH, st) || 'Ingen satt'), '', 'txt')}
+        ${kv('Körda i dag', attrs(C.today_stats).distance == null ? '–' : nf(attrs(C.today_stats).distance, 0), 'km')}
         ${kv('Mätare', nf(num(C.odometer), 0), 'km')}
         ${kv('Uppdaterad', ago(sv(C.updated)))}
       </div>
       ${soc != null ? `<div class="soc-wide"><div class="socbar"><span style="width:${soc}%"></span>${ac != null ? `<i style="left:${ac}%"></i>` : ''}</div>
-        <div class="soc-l"><span>${Math.round(soc)} % · ${nf(num(C.range), 0)} km</span><span>AC-gräns ${nf(ac, 0)} % · ${nf(num(C.target_range_ac), 0)} km</span></div></div>` : ''}`;
+        <div class="soc-l"><span>${Math.round(soc)} % nu</span><span>laddgräns ${nf(ac, 0)} %</span></div></div>` : ''}
+      <div class="car-upd"><span class="hint">"Hämta senaste" läser Kias moln. "Väck bilen" hämtar färska värden från bilen och drar lite från 12 V-batteriet.</span>
+        <div class="btns">${sbtn(C.script_update, 'Hämta senaste')}${sbtn(C.script_force, 'Väck bilen', '', 'Väcka bilen och hämta färska värden? Det drar lite från 12 V-batteriet. Skriptet hoppar över om 12 V är under 80 % eller om bilen uppdaterades för mindre än 5 min sedan.')}</div></div>`);
   }
 
-  // ---------- Styrning ----------
-  function renderControl() {
-    const lock = sv(C.lock), lp = pend('lock', C.lock);
-    const lockBtns = `<button class="cbtn ${lock === 'locked' ? 'act' : ''} ${lp && lp.value === 'lock' ? 'pending' : ''}" data-act="lock" data-ent="${C.lock}" data-val="lock" ${dis(C.lock)}>Lås</button>
-      ${C.allow_unlock ? `<button class="cbtn ${lock === 'unlocked' ? 'act warn' : ''} ${lp && lp.value === 'unlock' ? 'pending' : ''}" data-act="lock" data-ent="${C.lock}" data-val="unlock" ${dis(C.lock)}>Lås upp</button>` : '<span class="hint">Upplåsning är avstängd härifrån</span>'}`;
-    $('control').innerHTML = `<div class="wh"><div><div class="eyebrow">Styrning</div><h3>Klimat, lås och laddning</h3></div>
-        ${C.controls ? '<span class="chip">Varje kommando väcker bilen</span>' : '<span class="chip">Styrning avstängd i config</span>'}</div>
+  // ---------- Klimat ----------
+  function renderClimate() {
+    const run = on(C.heating) ? 'Värmer nu' : on(C.cooling) ? 'Kyler nu' : on(C.air_conditioner) || (sv(C.climate) && sv(C.climate) !== 'off') ? 'Klimatet är på' : [C.climate, C.air_conditioner, C.heating].every(id => bad(st(id))) ? 'Läget är okänt' : 'Klimatet är av';
+    put($('climate'), `${head('Klimat', run, C.controls ? WAKES : '<span class="chip">Styrning avstängd i config</span>')}
       <div class="car-ctl">
         <div class="cgroup">
           <div class="eyebrow">Värme</div>
@@ -176,25 +188,12 @@
         <div class="cgroup">
           <div class="eyebrow">Tillval vid värme</div>
           <div class="tgls">${tgl(C.opt_defrost, 'Avfrostning')}${tgl(C.opt_wheel, 'Rattvärme')}${tgl(C.opt_seat_driver, 'Stolvärme förare')}${tgl(C.opt_seat_passenger, 'Stolvärme passagerare')}</div>
-          <div class="eyebrow" style="margin-top:14px">Lås</div>
-          <div class="btns">${lockBtns}</div>
         </div>
-        <div class="cgroup">
-          <div class="eyebrow">Laddning</div>
-          <div class="btns">${sbtn(C.script_charge_start, 'Starta')}${sbtn(C.script_charge_stop, 'Stoppa', '', 'Stoppa laddningen i bilen?')}${sbtn(C.script_port, 'Öppna laddlucka')}</div>
-          <span class="hint">AC-gräns (hemma)</span>${numSeg(C.ac_limit, [50, 60, 70, 80, 90, 100])}
-          <span class="hint">DC-gräns (snabbladdning)</span>${numSeg(C.dc_limit, [50, 60, 70, 80, 90, 100])}
-        </div>
-        <div class="cgroup">
-          <div class="eyebrow">Uppdatera</div>
-          <div class="btns">${sbtn(C.script_update, 'Hämta senaste')}${sbtn(C.script_force, 'Väck bilen', '', 'Väcka bilen och hämta färska värden? Det drar lite från 12 V-batteriet. Skriptet hoppar över om 12 V är under 80 % eller om bilen uppdaterades för mindre än 5 min sedan.')}</div>
-          <p class="so-note">"Hämta senaste" läser Kias moln utan att väcka bilen.</p>
-        </div>
-      </div>`;
+      </div>`);
   }
 
-  // ---------- Karossen ----------
-  function renderBody() {
+  // ---------- Bilens skick ----------
+  function renderCondition() {
     const D = C.doors || {}, W = C.windows || {}, T = C.tires || {};
     const o = id => on(id) ? 'open' : '', t = id => on(id) ? 'warn' : '';
     const svg = `<svg viewBox="0 0 160 250" class="topsvg" aria-hidden="true">
@@ -210,37 +209,79 @@
       <path class="glassT" d="M56 196 L104 196 L108 210 L52 210 Z"/>
       <path class="lid ${o(D.trunk)}" d="M48 214 L112 214 C112 228, 100 236, 80 236 C60 236, 48 228, 48 214 Z"/>
     </svg>`;
-    const list = [['Dörrar', ['fl', 'fr', 'rl', 'rr'].some(k => on(D[k])) ? 'Öppen' : 'Stängda'], ['Fönster', ['fl', 'fr', 'rl', 'rr'].some(k => on(W[k])) ? 'Öppet' : 'Stängda'],
-      ['Baklucka', on(D.trunk) ? 'Öppen' : 'Stängd'], ['Motorhuv', on(D.hood) ? 'Öppen' : 'Stängd'], ['Laddlucka', on(C.port) ? 'Öppen' : 'Stängd'], ['Däcktryck', on(T.all) ? 'Kontrollera' : 'OK']];
-    $('body').innerHTML = `<div class="eyebrow">Karossen</div><h3>${sv(C.lock) === 'locked' ? 'Låst' : sv(C.lock) === 'unlocked' ? 'Olåst' : '–'}${on(C.engine) ? ' · motorn på' : ''}</h3>
-      <div class="bodyw">${svg}<div class="bodyl">${list.map(([k, v]) => srow(k, /Öppe|Kontroll/.test(v) ? `<span class="warnc">${v}</span>` : v)).join('')}</div></div>`;
+    const lock = sv(C.lock), lp = pend('lock', C.lock), lockT = lock === 'locked' ? 'Låst' : lock === 'unlocked' ? 'Olåst' : '–';
+    const lockBtns = `<button class="cbtn ${lock === 'locked' ? 'act' : ''} ${lp && lp.value === 'lock' ? 'pending' : ''}" data-act="lock" data-ent="${C.lock}" data-val="lock" ${dis(C.lock)}>Lås</button>
+      ${C.allow_unlock ? `<button class="cbtn ${lock === 'unlocked' ? 'act warn' : ''} ${lp && lp.value === 'unlock' ? 'pending' : ''}" data-act="lock" data-ent="${C.lock}" data-val="unlock" ${dis(C.lock)}>Lås upp</button>` : '<span class="hint">Upplåsning avstängd här</span>'}`;
+    // Det som inte går att läsa visas som "–", aldrig som stängt eller OK
+    const none = ids => ids.every(id => on(id) == null), lid = id => on(id) == null ? '–' : on(id) ? 'Öppen' : 'Stängd';
+    const four = (X, open) => { const ids = ['fl', 'fr', 'rl', 'rr'].map(k => X[k]); return ids.some(id => on(id)) ? open : none(ids) ? '–' : 'Stängda'; };
+    const lampIds = (C.lamps || []).map(l => l[0]), blind = none([...lampIds, ...(C.warnings || []).map(w => w[0]), T.all]);
+    const list = [['Dörrar', four(D, 'Öppen')], ['Fönster', four(W, 'Öppet')], ['Baklucka', lid(D.trunk)], ['Motorhuv', lid(D.hood)], ['Laddlucka', lid(C.port)], ['Motor', on(C.engine) == null ? '–' : on(C.engine) ? 'På' : 'Av']];
+    // Laddluckan är öppen när kabeln sitter i, så den varnar bara när bilen inte är inkopplad
+    const warnRow = (k, v) => /Öppe/.test(v) && !(k === 'Laddlucka' && on(C.plug));
+    const lamps = (C.lamps || []).filter(([id]) => on(id)), fl = C.warnings || [], v12 = num(C.battery_12v);
+    const tire = k => `<span class="tchip ${on(T[k]) ? 'warn' : ''}">${{ fl: 'VF', fr: 'HF', rl: 'VB', rr: 'HB' }[k]}</span>`;
+    const bad_ = lamps.length + fl.filter(([id]) => on(id)).length + (on(T.all) ? 1 : 0);
+    const s = st(C.location), a = attrs(C.location), lat = +a.latitude, lon = +a.longitude;
+    const link = a.latitude != null && a.longitude != null && Number.isFinite(lat) && Number.isFinite(lon) ? `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}` : null;
+    const place = bad(s) ? '–' : s.state === 'home' ? 'Hemma' : s.state === 'not_home' ? 'Borta' : esc(s.state);
+    put($('cond'), `${head('Bilens skick', cap(`${lockT === '–' ? '' : lockT + ' · '}${bad_ ? 'något behöver kollas' : blind ? 'inga uppgifter från bilen' : 'inga varningar'}`))}
+      <div class="car-cols">
+        <div class="bodyw">${svg}<div class="bodyl">${list.map(([k, v]) => srow(k, warnRow(k, v) ? `<span class="warnc">${v}</span>` : v)).join('')}</div></div>
+        <div>${srow('Däcktryck', `<span class="tchips">${['fl', 'fr', 'rl', 'rr'].map(tire).join('')}</span>`)}
+          ${fl.map(([id, l]) => srow(l, on(id) ? '<span class="warnc">Varning</span>' : on(id) == null ? '–' : 'OK')).join('')}
+          ${srow('Lampor', lamps.length ? `<span class="warnc">${lamps.map(l => esc(l[1])).join(', ')}</span>` : none(lampIds) ? '–' : `Alla ${(C.lamps || []).length} OK`, '', 'wrap')}
+          ${srow('12 V-batteri', v12 != null && v12 < 70 ? `<span class="warnc">${nf(v12, 0)}</span>` : nf(v12, 0), '%')}</div>
+      </div>
+      <div class="car-cols car-foot">
+        <div class="car-line"><span class="eyebrow">Lås</span><div class="btns">${lockBtns}${WAKES}</div></div>
+        <div class="car-line"><span class="eyebrow">Plats</span><div class="btns"><b>${place}</b><span class="hint">uppdaterad ${ago(sv(C.location_updated))}</span>${link ? `<a class="btn" href="${link}" target="_blank" rel="noopener noreferrer">Karta →</a>` : ''}</div></div>
+      </div>`);
   }
 
   // ---------- Batteri ----------
   function renderBattery() {
-    const soc = num(C.soc_kia) ?? num(C.soc), soh = num(C.soh), cap = +C.battery_kwh || 77.4;
-    $('battery').innerHTML = `<div class="eyebrow">Batteriet</div><h3>${soc == null ? '–' : Math.round(soc)} % · ${nf(num(C.range), 0)} km</h3>
-      ${srow('Laddnivå Tibber / Kia', `${num(C.soc) == null ? '–' : Math.round(num(C.soc))} / ${num(C.soc_kia) == null ? '–' : Math.round(num(C.soc_kia))}`, '%')}
-      ${srow('Energi i batteriet', soc == null ? '–' : nf(soc / 100 * cap, 1), `av ${nf(cap, 1)} kWh`)}
+    const soc = num(C.soc_kia) ?? num(C.soc), soh = num(C.soh), cap = +C.battery_kwh || 77.4, tib = tibberSoc();
+    // Tibbers nivå är omräknad till bilens riktiga och visas bara när den skiljer sig
+    const diff = tib != null && soc != null && Math.round(tib) !== Math.round(soc);
+    put($('battery'), `<div class="eyebrow">Batteri och räckvidd</div><h3>${soc == null ? '–' : nf(soc / 100 * cap, 1)} av ${nf(cap, 1)} kWh</h3>
       ${srow('Räckvidd nu', nf(num(C.range), 0), 'km')}
-      ${srow('Räckvidd vid AC-gräns', nf(num(C.target_range_ac), 0), `km · ${nf(num(C.ac_limit), 0)} %`)}
-      ${srow('Räckvidd vid DC-gräns', nf(num(C.target_range_dc), 0), `km · ${nf(num(C.dc_limit), 0)} %`)}
-      ${srow('Batteriets hälsa (SoH)', soh == null || soh === 0 ? 'Rapporteras inte' : nf(soh, 0), soh ? '%' : '')}
-      ${srow('12 V-batteri', nf(num(C.battery_12v), 0), '%')}
-      <p class="so-note">Tibber ger laddnivån direkt från bilen. Kias värde uppdateras bara när bilen väcks och släpar ofta.</p>`;
+      ${srow(`Vid AC-gräns ${nf(num(C.ac_limit), 0)} %`, nf(num(C.target_range_ac), 0), 'km')}
+      ${srow(`Vid DC-gräns ${nf(num(C.dc_limit), 0)} %`, nf(num(C.target_range_dc), 0), 'km')}
+      ${srow('Med fullt batteri', kwh100() ? nf(cap / kwh100() * 100, 0) : '–', 'km')}
+      ${srow('Batteriets hälsa', soh == null || soh === 0 ? 'Rapporteras inte' : nf(soh, 0), soh ? '%' : '')}
+      ${diff ? srow('Laddnivå enligt Tibber', nf(tib, 0), '%') : ''}
+      <p class="so-note">Nivån uppdateras bara när bilen hör av sig.</p>`);
   }
+  let techOpen = false;
   function renderCharge() {
     const live = on(C.charging) || sv(C.charger_state) === 'Charging';
-    const w = num(C.charger_power);
-    $('charge').innerHTML = `<div class="eyebrow">Laddning</div><h3>${live ? `Laddar ${w != null ? nf(w / 1000, 1) + ' kW' : ''}` : on(C.plug) ? 'Inkopplad, laddar inte' : 'Inte inkopplad'}</h3>
-      ${srow('Kabel i bilen', yes(C.plug))}${srow('Bilen säger att den laddar', yes(C.charging))}${srow('Laddlucka öppen', yes(C.port))}
-      ${srow('Laddeffekt enligt bilen', nf(num(C.charging_power), 1), 'kW')}
-      ${srow('Tid till full, hemmaladdare', dur(num(C.charge_time)))}
-      ${srow('Tid till full, snabbladdare', dur(num(C.charge_time_dc)))}
-      ${srow('Tid till full, portabel laddare', dur(num(C.charge_time_portable)))}
-      ${srow('Schemalagd laddning i bilen', yes(C.scheduled_charging))}
-      <a class="btn primary-link" href="laddbox.html" style="margin-top:12px">Öppna laddboxsidan →</a>`;
+    const w = num(C.charger_power), d = plan(), ps = d.periods, OP = window.ObsLadd, rw = OP.reward(CH, st), hasPlan = d.plugged && !!(CH.plan || {}).schedule;
+    const state = live ? `Laddar ${w != null ? nf(w / 1000, 1) + ' kW' : ''}` : !d.plugged && !on(C.plug) ? 'Inte inkopplad' : rw && rw.paused ? 'Pausad av Grid Rewards' : 'Inkopplad, laddar inte';
+    // Planen visas bara när bilen är inkopplad
+    const rows = !hasPlan ? srow('Planerad laddning', 'Visas när bilen är inkopplad', '', 'wrap dim') : !ps ? srow('Planerad laddning', 'Går inte att läsa')
+      : !ps.length ? srow('Planerad laddning', 'Ingen') : srow('Planerad laddning', esc(cap(OP.when(d))), '', 'wrap') + srow('Energi och kostnad', `${nf(d.kwh, 1)} kWh · ${d.cost == null ? 'okänd kostnad' : nf(d.cost, 2) + ' kr'}`)
+        + (ps[0].from != null && ps[ps.length - 1].to != null ? srow('Laddnivå', `${Math.round(ps[0].from)} → ${Math.round(ps[ps.length - 1].to)}`, '%') : '');
+    const dep = (C.departures || []).map((x, i) => srow(`Avgång ${i + 1}`, on(x.on) == null ? '–' : on(x.on) ? `${hhmm(sv(x.time))} · ${days(sv(x.days))}` : 'Av', '', 'wrap')
+      + srow(`Klimat vid avgång ${i + 1}`, on(x.climate) == null ? '–' : on(x.climate) ? `${nf(num(x.temp), 0)} °C${on(x.defrost) ? ', avfrostning' : ''}` : 'Av')).join('');
+    put($('charge'), `${head('Laddning', state, C.controls ? WAKES : '<span class="chip">Styrning avstängd i config</span>')}
+      <div class="car-cols">
+        <div>${rows}${srow('Nästa avresa', esc(OP.nextDep(CH, st) || 'Ingen satt'))}${rw ? srow('Grid Rewards', esc(rw.line), '', rw.active ? 'wrap rw-on' : 'wrap') : ''}
+          <a class="btn primary-link" href="laddbox.html">Graf och avresetider på laddboxsidan →</a></div>
+        <div class="cgroup">
+          <div class="btns three">${sbtn(C.script_charge_start, 'Starta')}${sbtn(C.script_charge_stop, 'Stoppa', '', 'Stoppa laddningen i bilen?')}${sbtn(C.script_port, 'Öppna laddlucka')}</div>
+          <span class="hint">AC-gräns (hemma)</span>${numSeg(C.ac_limit, [50, 60, 70, 80, 90, 100])}
+          <span class="hint">DC-gräns (snabbladdning)</span>${numSeg(C.dc_limit, [50, 60, 70, 80, 90, 100])}
+        </div>
+      </div>
+      <button class="car-more" data-tech aria-expanded="${techOpen}" aria-controls="tech"><span>Tekniska detaljer och schema i bilen</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div class="car-cols" id="tech" ${techOpen ? '' : 'hidden'}>
+        <div><div class="eyebrow">Enligt bilen</div>${srow('Kabel i bilen', yes(C.plug))}${srow('Bilen säger att den laddar', yes(C.charging))}${srow('Laddeffekt', nf(num(C.charging_power), 1), 'kW')}
+          ${srow('Tid till full, hemma', dur(num(C.charge_time)))}${srow('Tid till full, snabbladdare', dur(num(C.charge_time_dc)))}${srow('Tid till full, portabel', dur(num(C.charge_time_portable)))}</div>
+        <div><div class="eyebrow">Schema, ställs in i Kia-appen</div>${dep}${srow('Schemalagd laddning', on(C.scheduled_charging) == null ? '–' : on(C.scheduled_charging) ? 'På' : 'Av')}${srow('Lågpris', sv(C.offpeak_start) ? `${hhmm(sv(C.offpeak_start))}–${hhmm(sv(C.offpeak_end))}` : '–')}</div>
+      </div>`);
   }
+  document.addEventListener('click', e => { if (e.target.closest('[data-tech]')) { techOpen = !techOpen; renderCharge(); } });
 
   // ---------- Körning ----------
   const DAYKEYS = ['engine_consumption', 'climate_consumption', 'onboard_electronics_consumption', 'battery_care_consumption'];
@@ -289,38 +330,21 @@
       ${srow('Förbrukat 90 dagar', c90 == null ? '–' : nf(c90 / 1000, 0), 'kWh')}
       ${srow('Återvunnet 90 dagar', r90 == null ? '–' : nf(r90 / 1000, 0), 'kWh')}
       ${srow('Andel återvunnet', c90 && r90 != null ? Math.round(r90 / c90 * 100) : '–', '%')}
-      ${srow('Räckvidd med fullt batteri', k ? nf((+C.battery_kwh || 77.4) / k * 100, 0) : '–', 'km')}
-      ${srow('Mätarställning', nf(num(C.odometer), 0), 'km')}`;
+`;
   }
-  let months = [], socPts = [], kiaPts = [];
+  let months = [], socPts = [], limPts = [], evy = null;
   function renderMonths() {
     const el = $('months'), rows = months.slice(-13).map(([t, v]) => [t, Math.max(0, v || 0)]);
     if (!rows.length) { el.innerHTML = '<div class="eyebrow">Körsträcka per månad</div><div class="empty">Ingen historik.</div>'; return; }
-    const hi = Math.max(1, ...rows.map(r => r[1])), k = kwh100();
+    const hi = Math.max(1, ...rows.map(r => r[1]));
+    // Varje månads egen snittförbrukning, inte de senaste 30 dagarnas gånger hela året
+    const used = evy ? evy.months.reduce((s, m) => s + m.used, 0) : 0;
     const now = new Date();
     const year = rows.filter(([t]) => new Date(t).getFullYear() === now.getFullYear()).reduce((s, r) => s + r[1], 0);
-    el.innerHTML = `<div class="wh"><div><div class="eyebrow">Körsträcka per månad</div><h3>${nf(year, 0)} km i år</h3></div>${k ? `<span class="chip">ca ${nf(year * k / 100, 0)} kWh i år</span>` : ''}</div>
+    el.innerHTML = `<div class="wh"><div><div class="eyebrow">Körsträcka per månad</div><h3>${nf(year, 0)} km i år</h3></div>${used ? `<span class="chip">ca ${nf(Math.round(used / 10) * 10, 0)} kWh förbrukat i år</span>` : ''}</div>
       <div class="so-days mbars">${rows.map(([t, v]) => { const d = new Date(t), cur = d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
         return `<div class="so-day ${cur ? 'cur' : ''}"><div class="so-dbar"><span style="height:${Math.max(2, v / hi * 100)}%"></span></div><b>${nf(v, 0)}</b><span>${d.toLocaleDateString('sv-SE', { month: 'short' }).replace('.', '')}${d.getMonth() === 0 ? ` ${String(d.getFullYear()).slice(2)}` : ''}</span></div>`; }).join('')}</div>
       <p class="so-note">Räknas från vägmätaren. Innevarande månad är inte klar än.</p>`;
-  }
-  function renderLocation() {
-    const s = st(C.location), a = attrs(C.location), lat = +a.latitude, lon = +a.longitude, home = s && s.state === 'home';
-    const link = Number.isFinite(lat) && Number.isFinite(lon) ? `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}` : null;
-    $('location').innerHTML = `<div class="eyebrow">Plats</div><h3>${!s ? '–' : home ? 'Hemma' : s.state === 'not_home' ? 'Borta' : esc(s.state)}</h3>
-      ${srow('Position', link ? `${nf(lat, 4)}, ${nf(lon, 4)}` : '–')}
-      ${srow('Platsen uppdaterad', ago(sv(C.location_updated)))}
-      ${srow('Motor', on(C.engine) ? 'På' : 'Av')}
-      ${link ? `<a class="btn primary-link" href="${link}" target="_blank" rel="noopener noreferrer" style="margin-top:12px">Visa på kartan →</a>` : ''}`;
-  }
-  function renderWarnings() {
-    const T = C.tires || {}, lamps = (C.lamps || []).filter(([id]) => on(id)), fl = (C.warnings || []);
-    const tire = k => `<span class="tchip ${on(T[k]) ? 'warn' : ''}">${{ fl: 'VF', fr: 'HF', rl: 'VB', rr: 'HB' }[k]}</span>`;
-    $('warnings').innerHTML = `<div class="eyebrow">Varningar</div><h3>${lamps.length + fl.filter(([id]) => on(id)).length + (on(T.all) ? 1 : 0) ? 'Något behöver kollas' : 'Allt ser bra ut'}</h3>
-      ${srow('Däcktryck', `<span class="tchips">${['fl', 'fr', 'rl', 'rr'].map(tire).join('')}</span>`)}
-      ${fl.map(([id, l]) => srow(l, on(id) ? '<span class="warnc">Varning</span>' : on(id) == null ? '–' : 'OK')).join('')}
-      ${srow('Lampor', lamps.length ? `<span class="warnc">${lamps.map(l => esc(l[1])).join(', ')}</span>` : `Alla ${(C.lamps || []).length} OK`)}
-      ${srow('12 V-batteri', nf(num(C.battery_12v), 0), '%')}`;
   }
   const DAYN = ['sön', 'mån', 'tis', 'ons', 'tor', 'fre', 'lör'];
   function days(v) {
@@ -329,28 +353,20 @@
     return parts.length ? parts.map(n => DAYN[n]).join(', ') : 'Inga dagar';
   }
   const hhmm = v => v ? String(v).slice(0, 5) : '–';
-  function renderSchedule() {
-    const dep = (C.departures || []).map((d, i) => `<div class="sgroup"><div class="eyebrow">Avgång ${i + 1} · ${on(d.on) ? 'på' : 'av'}</div>
-      ${srow('Tid', hhmm(sv(d.time)))}${srow('Dagar', days(sv(d.days)))}${srow('Klimat', `${on(d.climate) ? 'På' : 'Av'} · ${nf(num(d.temp), 0)} °C`)}${srow('Avfrostning', on(d.defrost) ? 'På' : 'Av')}</div>`).join('');
-    $('schedule').innerHTML = `<div class="eyebrow">Schema i bilen</div><h3>${(C.departures || []).some(d => on(d.on)) ? 'Avgång inställd' : 'Ingen avgång inställd'}</h3>
-      ${dep}${srow('Schemalagd laddning', on(C.scheduled_charging) ? 'På' : 'Av')}${srow('Lågpris', `${hhmm(sv(C.offpeak_start))}–${hhmm(sv(C.offpeak_end))}`)}
-      <p class="so-note">Ställs in i Kia-appen. Smart laddning hemma sköts av laddboxen.</p>`;
-  }
   function renderUpdates() {
     const by = st(C.updated_by), autos = (C.automations || []).map(id => st(id)).filter(Boolean)
       .sort((a, b) => Date.parse(b.attributes.last_triggered || 0) - Date.parse(a.attributes.last_triggered || 0));
-    $('updates').innerHTML = `<div class="eyebrow">Uppdateringar</div><h3>Senast ${ago(sv(C.updated))}</h3>
-      ${srow('Bilen rapporterade', when(sv(C.updated)))}
-      ${srow('Senaste väckning av', by ? esc(String(by.state).replace(/_/g, ' ')) : '–')}
-      ${autos.slice(0, 6).map(a => srow(esc((a.attributes.friendly_name || a.entity_id).replace(/^ev6\s*-\s*/i, '')), ago(a.attributes.last_triggered), '', a.state === 'off' ? 'dim' : '')).join('')}`;
+    put($('updates'), `<div class="eyebrow">Kontakt med bilen</div><h3>Senast ${ago(sv(C.updated))}</h3>
+      <div class="car-rows">${srow('Bilen rapporterade', when(sv(C.updated)))}${srow('Senaste väckning av', by ? esc(String(by.state).replace(/_/g, ' ')) : '–', '', 'wrap')}
+      ${autos.slice(0, 6).map(a => srow(esc((a.attributes.friendly_name || a.entity_id).replace(/^ev6\s*-\s*/i, '')), ago(a.attributes.last_triggered), '', a.state === 'off' ? 'dim' : '')).join('')}</div>`);
   }
 
   // ---------- Historik ----------
   async function getJSON(u) { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText); return r.json(); }
-  function lineChart(series, hours) {
+  function lineChart(series, hours, Wd = 760) {
     const all = series.flatMap(s => s.points);
     if (!all.length) return '<div class="empty">Ingen historik.</div>';
-    const Wd = 760, Hh = 220, pl = 34, pr = 8, pt = 10, pb = 22, t1 = Date.now(), t0 = t1 - hours * 3600e3;
+    const Hh = 220, pl = 34, pr = 8, pt = 10, pb = 22, t1 = Date.now(), t0 = t1 - hours * 3600e3;
     const x = t => pl + (t - t0) / (t1 - t0) * (Wd - pl - pr), y = v => pt + (100 - v) / 100 * (Hh - pt - pb);
     let g = '';
     for (let v = 0; v <= 100; v += 25) g += `<line class="gl" x1="${pl}" x2="${Wd - pr}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${pl - 5}" y="${y(v) + 3}" text-anchor="end">${v}</text>`;
@@ -363,15 +379,22 @@
     return `<svg viewBox="0 0 ${Wd} ${Hh}" preserveAspectRatio="none" class="so-big">${g}${paths}</svg>
       <div class="legend">${series.map(s => `<span><i style="background:${s.color};height:3px"></i>${esc(s.label)}</span>`).join('')}</div>`;
   }
+  // Ritas i rutans egen bredd, så att texten aldrig trycks ihop
+  function drawSoc() {
+    const b = document.querySelector('#soc-chart .body'); if (!b || !(socPts.length || limPts.length)) return;
+    b.innerHTML = lineChart([{ label: 'Bilens laddnivå', color: TC('sage'), points: socPts }, { label: 'Laddgräns', color: TC('gold'), dash: true, points: limPts }], 168, Math.max(260, b.clientWidth));
+  }
+  window.addEventListener('resize', () => { clearTimeout(drawSoc._t); drawSoc._t = setTimeout(drawSoc, 200); });
   async function loadCharts() {
     const sc = $('soc-chart');
     if (!sc.innerHTML) sc.innerHTML = '<div class="eyebrow">Laddnivå · 7 dygn <span style="float:right">%</span></div><div class="body"><div class="empty">Hämtar …</div></div>';
     const hp = id => getJSON(`api/history?entity=${encodeURIComponent(id)}&hours=168`).then(h => h.points.map(([t, v]) => [tsOf(t), v]).filter(p => Number.isFinite(p[1])));
-    try { [socPts, kiaPts] = await Promise.all([hp(C.soc).catch(() => []), hp(C.soc_kia).catch(() => [])]);
-      sc.querySelector('.body').innerHTML = lineChart([{ label: 'Tibber (direkt från bilen)', color: TC('sage'), points: socPts }, { label: 'Kia-molnet', color: TC('blue'), dash: true, points: kiaPts }], 168);
+    try { [socPts, limPts] = await Promise.all([hp(C.soc_kia).catch(() => []), hp(C.ac_limit).catch(() => [])]);
+      drawSoc();
     } catch (e) { sc.querySelector('.body').innerHTML = `<div class="empty">Kunde inte hämta (${esc(e.message)}).</div>`; }
     try { const m = await getJSON(`api/monthly?entity=${encodeURIComponent(C.odometer)}&months=13`); months = m.points.map(([t, v]) => [tsOf(t), v]); } catch (e) { console.error(e); }
     try { renderMonths(); } catch (e) { console.error(e); }
+    try { evy = await getJSON('api/charging-year'); renderMonths(); } catch (e) { console.error(e); }
   }
 
   // ---------- Rendering ----------
@@ -383,7 +406,7 @@
       const live = connected && !bad(states[C.soc] || states[C.lock]);
       $('badge').className = 'badge ' + (live ? 'live' : 'stale');
       $('badge').lastElementChild.textContent = live ? 'Live · Home Assistant' : 'Väntar på data';
-      for (const f of [renderHero, renderControl, renderBody, renderBattery, renderCharge, renderToday, renderDriving, renderEnergy, renderLocation, renderWarnings, renderSchedule, renderUpdates]) { try { f(); } catch (e) { console.error(f.name, e); } }
+      for (const f of [renderHero, renderCharge, renderClimate, renderBattery, renderCondition, renderToday, renderDriving, renderEnergy, renderUpdates]) { try { f(); } catch (e) { console.error(f.name, e); } }
     });
   }
   function tick() {
@@ -394,7 +417,8 @@
   setInterval(render, 60000);
 
   async function start() {
-    C = await getJSON('api/car');
+    [C, CH] = await Promise.all([getJSON('api/car'), getJSON('api/charger').catch(() => ({}))]);
+    $('evy').setConfig({ plain: true, url: 'api/charging-year' });
     if (C.title) $('title').textContent = C.title;
     if (C.subtitle) $('subtitle').textContent = C.subtitle;
     const es = new EventSource('api/stream');

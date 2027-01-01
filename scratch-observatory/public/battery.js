@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const TC = n => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim() || '#888';
-  const VERSION = '0.67.1';
+  const VERSION = '0.72.0';
   const $ = id => document.getElementById(id);
   let C = {}, states = {}, connected = false;
 
@@ -25,7 +25,12 @@
   const PRIO = { 'Load first': 'Hus först', 'Battery first': 'Batteri först', 'Grid first': 'Nät först' };
   const PRIO_OPTS = [['Load first', 'Hus först'], ['Battery first', 'Batteri först'], ['Grid first', 'Nät först']];
   const PRIO_CLS = { 'Load first': 'p-load', 'Battery first': 'p-batt', 'Grid first': 'p-grid' };
-  const battW = () => { const w = num(C.power); return w == null ? null : w * (C.power_sign === -1 ? -1 : 1); };
+  // Planen från Batteriplaneraren (batteriplan.js), läses en gång per omritning. Null när sensorn saknas.
+  const BP = window.ObsBatt; let D = null;
+  const sleeps = () => BP.asleep(C, st);
+  // När batteriet sover rapporteras ingen laddnivå: då gäller den senast kända
+  const socNow = () => num(C.soc) ?? (D ? D.pct : null);
+  const battW = () => { const w = sleeps() ? null : num(C.power); return w == null ? null : w * (C.power_sign === -1 ? -1 : 1); };
   // kapaciteten från config (växelriktarens sensor visar fel värde), annars sensorn
   const capKwh = () => +C.capacity_kwh || num(C.capacity);
   const mode = w => w == null ? null : w > 40 ? 'in' : w < -40 ? 'out' : null;
@@ -98,9 +103,9 @@
 
   // ---------- Hero ----------
   function renderHero() {
-    const soc = num(C.soc), w = battW(), m = mode(w), min = C.min_soc ?? 10;
+    const soc = socNow(), w = battW(), m = mode(w), sleep = sleeps(), min = C.min_soc ?? 10;
     const stop = num(C.bf_stop_charge), floor = num(C.gf_stop_on_grid);
-    const status = m === 'in' ? `Laddar ${kw(w)} kW` : m === 'out' ? `Ger huset ${kw(w)} kW` : soc != null && soc <= min + 0.5 ? 'Vilar (lägsta nivå)' : 'Vilar';
+    const status = m === 'in' ? `Laddar ${kw(w)} kW` : m === 'out' ? `Ger huset ${kw(w)} kW` : sleep ? 'Viloläge' : w == null ? 'Okänd effekt' : soc != null && soc <= min + 0.5 ? 'Vilar (lägsta nivå)' : 'Vilar';
     const wm = (st(C.work_mode) || {}).state, active = activeSlot();
     const img = C.image || 'foto/vaxel-batteri.png';
     $('hero').innerHTML = `
@@ -117,7 +122,7 @@
         </div>
       </div>
       <div class="hside">
-        ${kv('Effekt', kw(w), m === 'in' ? 'kW in' : m === 'out' ? 'kW ut' : 'kW', m === 'out' ? 'sun' : '')}
+        ${sleep ? kv('Effekt', 'Viloläge') : kv('Effekt', kw(w), m === 'in' ? 'kW in' : m === 'out' ? 'kW ut' : 'kW', m === 'out' ? 'sun' : '')}
         ${kv('Spänning', nf(num(C.voltage), 1), 'V')}
         ${kv('Ström', nf(num(C.current), 1), 'A')}
         ${kv('Temperatur', nf(num(C.temp), 1), '°C')}
@@ -136,9 +141,57 @@
       ${cell('Sol', kw(pv), pv > 30 ? 'producerar' : 'ingen sol', 'sun')}
       ${cell('Huset', kw(load), 'förbrukar', '')}
       ${cell('Nätet', kw(grid), grid == null ? '–' : grid < -30 ? 'säljer' : grid > 30 ? 'köper' : 'nästan noll', grid < -30 ? 'sold' : '')}
-      ${cell('Batteriet', kw(w), mode(w) === 'in' ? 'laddar' : mode(w) === 'out' ? 'ger huset' : 'vilar', mode(w) === 'in' ? 'chg' : mode(w) === 'out' ? 'dis' : '')}
+      ${cell('Batteriet', kw(w), mode(w) === 'in' ? 'laddar' : mode(w) === 'out' ? 'ger huset' : sleeps() ? 'viloläge' : w == null ? '–' : 'vilar', mode(w) === 'in' ? 'chg' : mode(w) === 'out' ? 'dis' : '')}
     </div>${num(C.price) != null ? srow('Elpris nu (Growatt)', nf(num(C.price), 0), `öre · timme ${nf(num(C.hour_rank), 0)} av 24 i pris`) : ''}`;
   }
+
+  // ---------- Planen ----------
+  const put = (el, html) => { if (el._html !== html) { el._html = html; el.innerHTML = html; } };
+  let hover = null, geom = null;
+  const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const kr = v => v == null ? '–' : nf(v, 2);
+  function renderPlan() {
+    const el = $('bplan');
+    el.hidden = !C.planner; if (el.hidden) return;
+    geom = null;
+    const head = (h, chips = '') => `<div class="wh"><div><div class="eyebrow">Batteriplaneraren</div><h3>${esc(h)}</h3></div><div class="bp-chips">${chips}</div></div>`;
+    if (!D) return put(el, head('Ingen plan just nu'));
+    const chips = (D.hand ? `<span class="chip info">${esc(D.hand)}</span>` : '') + (D.shadow ? '<span class="chip warn">Skuggläge, styr inte batteriet</span>' : D.control ? '<span class="chip on">Styr batteriet</span>' : '');
+    const more = (k, v, u, em, cls = '') => `<div class="kv"><span>${k}</span><b class="${cls}">${v}${u ? `<small>${u}</small>` : ''}</b>${em ? `<em>${em}</em>` : ''}</div>`;
+    const money = (k, v, em) => more(k, kr(v), v == null ? '' : 'kr', em, v < 0 ? 'warnc' : '');
+    const cs = getComputedStyle(el), W = Math.max(240, Math.floor(el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)));
+    if (D.rows.length) geom = BP.chart(D, W, hover);
+    const pass = p => `<div class="bp-pass ${p.kind}"><i></i><div><b>${esc(cap1(BP.when(D, p)))}</b><span>${BP.verb(p)} ${nf(p.kwh, 1)} kWh${p.kind === 'in' && p.sun > .05 && p.grid > .05 ? `, varav ${nf(p.sun, 1)} från solen` : ''}</span></div>
+        <div class="r"><b>${p.kind === 'in' ? `${kr(p.cost)}${p.cost == null ? '' : '<small>kr</small>'}` : ''}</b><span>${BP.level(D, p.end)} efteråt</span></div></div>`;
+    put(el, `${head(cap1(BP.status(D)) || 'Okänt läge', chips)}
+      ${D.error ? `<div class="bp-err" role="alert"><b>Fel i styrningen</b>${esc(D.error)}</div>` : ''}
+      <div class="lp-kvs bp-kvs">
+        ${more('Laddnivå', nf(D.pct, 0), D.pct == null ? '' : '%', D.since ? `senast känd ${BP.stamp(D.since)}` : '')}
+        ${more('Energi kvar', nf(D.kwh, 1), D.kwh == null ? '' : 'kWh')}
+        ${money('Besparing i dag', D.today)}${money('Denna månad', D.month)}
+        ${money('Beräknat i dag', D.fcToday)}${money('Beräknat i morgon', D.fcTomorrow)}
+      </div>
+      ${geom ? `<div class="lp-read ${geom.read ? 'on' : ''}">${geom.read ? esc(geom.read) : '<span><i class="car"></i>Laddar</span><span><i class="ut"></i>Används</span><span><i></i>Elpris övriga timmar</span><span><i class="lvl"></i>Laddnivå</span>'}</div>
+      <div class="dchart flat">${geom.svg}</div>
+      <div class="eyebrow">Planerade pass</div>
+      ${D.passes.length ? `<div class="bp-list">${D.passes.map(pass).join('')}</div>` : '<p class="so-note">Batteriet väntar under hela planen.</p>'}` : '<div class="empty">Ingen plan just nu</div>'}`);
+  }
+  function renderLast() {
+    const el = $('blast'), l = D && D.last;
+    el.hidden = !l; if (!l) return;
+    put(el, `<div class="wh"><div><div class="eyebrow">Senaste laddningen</div><h3>${nf(l.kwh, 1)} kWh för ${l.cost == null ? '–' : kr(l.cost) + ' kr'}</h3></div>${l.live ? '<span class="chip on">Pågår</span>' : ''}</div>
+      ${srow('När', esc(cap1(BP.span(l.a, l.b))))}${srow('Från nätet', nf(l.grid, 1), l.grid == null ? '' : 'kWh')}${srow('Från solen', nf(l.sun, 1), l.sun == null ? '' : 'kWh')}
+      ${srow('Förlust', nf(l.loss, 1), l.loss == null ? '' : 'kWh')}${srow('Pris', kr(l.per), l.per == null ? '' : 'kr/kWh')}`);
+  }
+  // Timmen under musen eller fingret. Ett lyft finger lämnar kvar värdet, en mus som går ut tar bort det.
+  function setHover(e) {
+    const s = e.target.closest && e.target.closest('#bplan .lp-svg'), r = s && s.getBoundingClientRect();
+    const h = s && geom ? geom.hourAt((e.clientX - r.left) / r.width * geom.W) : null;
+    if (h !== hover) { hover = h; renderPlan(); }
+  }
+  document.addEventListener('pointermove', e => { if (hover != null || (e.target.closest && e.target.closest('#bplan .lp-svg'))) setHover(e); });
+  document.addEventListener('click', setHover);
+  window.addEventListener('resize', () => render());
 
   // ---------- Tidsluckor ----------
   const mins = t => { const m = /^(\d\d):(\d\d)$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
@@ -208,7 +261,7 @@
     const s = id => esc(PRIO[(st(id) || {}).state] || (st(id) || {}).state || '–');
     $('hardware').innerHTML = `<div class="eyebrow">Växelriktare och batteri</div><h3>Growatt</h3><div class="sgroups">
       ${g('Läge', srow('Driftläge', s(C.device_mode)) + srow('Prioritet', s(C.work_mode)) + srow('Aktiv tidslucka', activeSlot() ? 'Lucka ' + activeSlot().i : 'Ingen'))}
-      ${g('Batteriet', srow('Hälsa (SoH)', nf(num(C.soh), 0), '%') + srow('Kapacitet', nf(capKwh(), 0), 'kWh') + srow('Energi kvar', num(C.soc) == null || !capKwh() ? '–' : nf(num(C.soc) / 100 * capKwh(), 1), 'kWh') + srow('Spänning', nf(num(C.voltage), 1), 'V') + srow('Ström', nf(num(C.current), 1), 'A') + srow('Temperatur', nf(num(C.temp), 1), '°C'))}
+      ${g('Batteriet', srow('Hälsa (SoH)', nf(num(C.soh), 0), '%') + srow('Kapacitet', nf(capKwh(), 0), 'kWh') + srow('Energi kvar', socNow() == null || !capKwh() ? '–' : nf(socNow() / 100 * capKwh(), 1), 'kWh') + srow('Spänning', nf(num(C.voltage), 1), 'V') + srow('Ström', nf(num(C.current), 1), 'A') + srow('Temperatur', nf(num(C.temp), 1), '°C'))}
       ${g('Växelriktaren', srow('Temperatur', nf(num(C.inverter_temp), 1), '°C') + srow('DC-buss', nf(num(C.bus_voltage), 0), 'V') + srow('Solel nu', kw(num(C.pv_power)), 'kW'))}
     </div>`;
   }
@@ -275,11 +328,12 @@
     if (queued) return; queued = true;
     requestAnimationFrame(() => {
       queued = false; clearPending();
-      const live = connected && !bad(states[C.soc]);
+      D = BP.read(C, st);
+      const live = connected && (!bad(states[C.soc]) || (sleeps() && socNow() != null));
       $('badge').className = 'badge ' + (live ? 'live' : 'stale');
       $('badge').lastElementChild.textContent = live ? 'Live · Home Assistant' : 'Väntar på data';
       const focusSel = document.activeElement && document.activeElement.tagName === 'SELECT';
-      for (const f of [renderHero, renderFlow, focusSel ? null : renderControl, renderToday, renderTotals, renderHardware]) { if (!f) continue; try { f(); } catch (e) { console.error(f.name, e); } }
+      for (const f of [renderHero, renderFlow, renderPlan, renderLast, focusSel ? null : renderControl, renderToday, renderTotals, renderHardware]) { if (!f) continue; try { f(); } catch (e) { console.error(f.name, e); } }
     });
   }
   function tick() {

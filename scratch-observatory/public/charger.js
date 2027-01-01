@@ -4,7 +4,7 @@
   'use strict';
   // Temafärg från CSS-variabel (temat sätts av theme.js)
   const TC = n => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim() || '#888';
-  const VERSION = '0.10.0';
+  const VERSION = '0.71.0';
   const $ = id => document.getElementById(id);
   let C = {}, states = {}, connected = false;
 
@@ -41,6 +41,9 @@
   const SMART = { smart_charging_not_active: 'Inte aktiv', waiting_for_new_prices: 'Väntar på nya priser', no_good_schedule: 'Hittar inget bra schema',
     waiting_for_charging: 'Väntar på planerad laddning', charging: 'Laddar enligt plan', ev_not_connected: 'Bilen är inte ansluten',
     charging_completed: 'Klar', keep_charger_on: 'Håller laddaren på', disconnected: 'Bilen är inte ansluten', connected: 'Ansluten' };
+  // Laddplanen läses en gång per omritning, se laddplan.js
+  let D = null;
+  const PL = window.ObsLadd;
   const charging = () => { const s = st(C.car_state); return s && s.state === 'Charging'; };
 
   // ---------- Styrning ----------
@@ -128,14 +131,14 @@
     const w = num(C.power), soc = num(C.car_soc), target = num(C.car_target);
     const phases = (C.currents || []).filter(id => num(id) > 1).length;
     const frc = (st(C.force) || {}).state, frcL = (FRC.find(x => x[0] === frc) || [])[1];
-    const bal = on(C.balancing);
+    const bal = on(C.balancing), rw = PL.reward(C, st), rwPause = !!rw && rw.paused && D.plugged && state !== 'Charging' && state !== 'Error';
     $('hero').innerHTML = `
       <div class="chw">${chargerSvg(state)}</div>
       <div class="hmain">
         <div class="eyebrow">Laddeffekt nu</div>
         <div class="hbig">${w == null ? '–' : nf(w / 1000, 2)}<small>kW</small></div>
         <div class="hsub">${phases ? `${phases} fas${phases > 1 ? 'er' : ''} · ` : ''}${nf(num(C.amp), 0)} A inställt</div>
-        <div class="hstatus ${state === 'Charging' ? 'heat chg' : state === 'Error' ? 'err' : ''}"><i></i>${esc(CAR[state] || state || 'Okänt')}</div>
+        <div class="hstatus ${state === 'Charging' ? 'heat chg' : state === 'Error' ? 'err' : ''}"><i></i>${esc(rwPause ? 'Pausad av Grid Rewards' : D.unstarted ? (D.periods && D.periods.length ? 'Laddning planerad' : 'Ansluten, inte börjat') : CAR[state] || state || 'Okänt')}</div>
         <div class="hchips">
           ${frcL ? `<span class="chip ${frc === '0' ? '' : frc === '2' ? 'on' : 'warn'}">Laddning: ${frcL}</span>` : ''}
           ${on(C.smart_on) ? '<span class="chip info">Smart laddning på</span>' : ''}
@@ -145,15 +148,140 @@
       </div>
       <div class="hside">
         ${kv('Bilen', soc == null ? '–' : Math.round(soc), '%', 'sun')}
-        ${kv('Mål', target == null ? '–' : Math.round(target), '%')}
+        ${kv('Laddgräns', target == null ? '–' : Math.round(target), '%')}
         ${kv('Räckvidd', nf(num(C.car_range), 0), 'km')}
-        ${kv('Denna laddning', nf(num(C.session_kwh), 1), 'kWh')}
-        ${kv('Tid', dur(num(C.session_min)))}
+        ${D.unstarted ? (D.kwh != null ? kv('Planerat', nf(D.kwh, 1), 'kWh') : kv('Denna laddning', 'Inte börjat')) : kv('Denna laddning', nf(num(C.session_kwh), 1), 'kWh')}
+        ${D.unstarted && PL.starts(D) ? kv('Startar', PL.starts(D), '', 'txt') : kv('Tid', dur(num(C.session_min)))}
         ${kv('Snitt 30 s', num(C.power_avg30) == null ? '–' : nf(num(C.power_avg30) / 1000, 2), 'kW')}
       </div>
       ${soc != null ? `<div class="soc-wide"><div class="socbar"><span style="width:${soc}%"></span>${target != null ? `<i style="left:${target}%"></i>` : ''}</div>
-        <div class="soc-l"><span>${Math.round(soc)} % nu</span><span>mål ${target == null ? '–' : Math.round(target)} % · AC-gräns ${nf(num(C.ac_limit), 0)} %</span></div></div>` : ''}`;
+        <div class="soc-l"><span>${Math.round(soc)} % nu</span><span>laddgräns ${target == null ? '–' : Math.round(target)} %</span></div></div>` : ''}`;
   }
+
+  // ---------- Laddplanen ----------
+  let hover = null, geom = null;
+  const put = (el, html) => { if (el._html !== html) { el._html = html; el.innerHTML = html; } };
+  function renderPlan() {
+    const el = $('evplan'), ps = D.periods;
+    // Planen gäller bara när bilen är inkopplad
+    el.hidden = !(C.plan && C.plan.schedule) || !D.plugged;
+    if (el.hidden) return;
+    const head = (h, chip = '') => `<div class="wh"><div><div class="eyebrow">Planerad laddning</div><h3>${esc(h)}</h3></div>${D.off ? '<span class="chip warn">Smartladdningen är av hos Tibber</span>' : chip}</div>`;
+    geom = null;
+    if (!ps || !ps.length) return put(el, head(ps ? 'Ingen laddning planerad' : 'Laddtiderna går inte att läsa just nu'));
+    const w = PL.when(D), f = ps[0], l = ps[ps.length - 1], known = f.from != null && l.to != null;
+    const cs = getComputedStyle(el), W = Math.max(240, Math.floor(el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)));
+    geom = PL.chart(D, W, hover); geom.W = W;
+    const more = (k, v, u, em) => `<div class="kv"><span>${k}</span><b>${v}${u ? `<small>${u}</small>` : ''}</b>${em ? `<em>${em}</em>` : ''}</div>`;
+    put(el, `${head(w.charAt(0).toUpperCase() + w.slice(1), '<span class="chip info">Tibber</span>')}
+      <div class="lp-read ${geom.read ? 'on' : ''}">${geom.read ? esc(geom.read) : '<span><i class="car"></i>Bilen laddar</span><span><i></i>Elpris, kr/kWh</span><span><i class="lvl"></i>Laddnivå</span>'}</div>
+      <div class="dchart flat">${geom.svg}</div>
+      <div class="lp-kvs">
+        ${more('Energi', nf(D.kwh, 1), 'kWh')}${more('Laddnivå', known ? `${Math.round(f.from)} → ${Math.round(l.to)}` : '–', '%')}
+        ${more('Snitteffekt', D.kwh == null ? '–' : nf(D.kwh / D.hours, 1), 'kW')}
+        ${more('Beräknad kostnad', D.cost == null ? 'Okänd' : nf(D.cost, 2), D.cost == null ? '' : 'kr', D.tibber == null ? '' : `Tibbers del ${nf(D.tibber, 2)} kr`)}
+        ${more('Pris per kWh', D.cost == null || !D.kwh ? 'Okänt' : nf(D.cost / D.kwh, 2), D.cost == null || !D.kwh ? '' : 'kr', D.cost == null ? 'priser saknas' : '')}
+        ${more('Laddgräns', nf(D.limit, 0), '%')}
+      </div>
+      ${ps.length > 1 ? `<div style="margin-top:12px">${ps.map(p => srow(esc(PL.span(p.a, p.b)), nf(p.kwh, 1), 'kWh')).join('')}</div>` : ''}`);
+  }
+  // ---------- Grid Rewards ----------
+  // Hopfälld från start: en rad med läge och belopp. Bara visning.
+  let rwOpen = false;
+  function renderReward() {
+    const el = $('reward'), r = PL.reward(C, st);
+    el.hidden = !r; if (!r) return;
+    el.classList.toggle('live', r.active);
+    const kr = (k, v, em = '', cls = '') => `<div class="kv"><span>${k}</span><b class="${cls}">${v == null ? '–' : nf(v, 2)}${v == null ? '' : '<small>kr</small>'}</b>${em ? `<em>${esc(em)}</em>` : ''}</div>`;
+    const focus = document.activeElement && document.activeElement.closest && document.activeElement.closest('#reward');
+    put(el, `<button class="rw-h" data-rw aria-expanded="${rwOpen}" aria-controls="reward-body"><span class="eyebrow">Grid Rewards</span><b>${r.active ? '<i></i>' : ''}${esc(r.line)}</b>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div id="reward-body" ${rwOpen ? '' : 'hidden'}><div class="lp-kvs rw-kvs">
+        ${r.active ? kr('Den här gången', r.session, r.doing, 'rw-pay') : ''}${kr('I dag', r.day)}${kr('Den här månaden', r.month)}${kr('Senaste passet', r.last ? r.last.kr : null, PL.lastText(r.last))}
+      </div>${srow('Läge', esc(r.paused ? 'Aktiv · bilen pausas' : r.doing ? 'Aktiv · bilen laddar' : r.mode))}${r.why ? srow('Orsak', esc(r.why.charAt(0).toUpperCase() + r.why.slice(1))) : ''}</div>`);
+    if (focus && !el.contains(document.activeElement)) el.querySelector('[data-rw]').focus({ preventScroll: true });
+  }
+  document.addEventListener('click', e => { if (e.target.closest('[data-rw]')) { rwOpen = !rwOpen; renderReward(); } });
+
+  // Timmen under musen eller fingret. Ett lyft finger lämnar kvar värdet, en mus som går ut tar bort det.
+  function setHover(e) {
+    const s = e.target.closest && e.target.closest('.lp-svg'), r = s && s.getBoundingClientRect();
+    const h = s && geom ? geom.hourAt((e.clientX - r.left) / r.width * geom.W) : null;
+    if (h !== hover) { hover = h; if (D) renderPlan(); }
+  }
+  document.addEventListener('pointermove', e => { if (hover != null || (e.target.closest && e.target.closest('.lp-svg'))) setHover(e); });
+  document.addEventListener('click', setHover);
+  window.addEventListener('resize', () => render());
+
+  // ---------- Avresetider ----------
+  // Inget skickas förrän man trycker på Spara. dd = ändrat men inte sparat, ds = sparat men inte tillbaka från HA än.
+  const DAYS = ['Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag', 'Lördag', 'Söndag'];
+  const dd = {}, ds = {}; let saving = false;
+  const deps = () => (C.plan && C.plan.departures) || [];
+  const depUsable = id => { const s = st(id); return !!s && s.state !== 'unavailable'; };
+  function depVal(id) {
+    const cur = PL.depTime(st(id));
+    if (ds[id] && (ds[id].v === cur || Date.now() > ds[id].until)) delete ds[id];
+    return dd[id] ?? (ds[id] ? ds[id].v : cur);
+  }
+  function depSet(id, v) { if (v === (ds[id] ? ds[id].v : PL.depTime(st(id)))) delete dd[id]; else dd[id] = v; }
+  function depState() {
+    const ids = deps(), mon = depVal(ids[0]), v = Object.values(dd);
+    return { dirty: v.length > 0, midnight: v.includes('00:00'), copy: !saving && !!mon && mon !== '00:00' && ids.slice(1, 5).some(id => depUsable(id) && depVal(id) !== mon) };
+  }
+  function renderDepartures() {
+    const el = $('avresa'), ids = deps();
+    el.hidden = !ids.length; if (!ids.length) return;
+    // Utan laddplan bredvid tar rutan hela raden
+    el.classList.toggle('full', $('evplan').hidden);
+    // Rita inte om medan en tid skrivs in
+    const a = document.activeElement; if (a && a.closest && a.closest('#avresa') && a.tagName === 'INPUT') return;
+    const next = PL.nextDep(C, st), f = depState(), today = (new Date().getDay() + 6) % 7;
+    put(el, `<div class="eyebrow">Avresetider</div><h3>${!ids.some(depUsable) ? 'Går inte att läsa just nu' : next ? `Nästa ${esc(next)}` : 'Inga satta'}</h3>
+      ${ids.map((id, i) => { const v = depVal(id), off = !C.controls || !depUsable(id) || saving;
+        return `<div class="srow ${i === today ? 'today' : ''} ${dd[id] !== undefined ? 'edit' : ''}"><span>${DAYS[i]}${i === today ? '<em>i dag</em>' : ''}</span><div class="dr">
+          <input type="time" value="${esc(v)}" data-dep="${id}" aria-label="Avresetid ${DAYS[i].toLowerCase()}" ${off ? 'disabled' : ''}><button class="dx ${v && !off ? '' : 'off'}" data-dact="clear" data-dep="${id}" aria-label="Ta bort tiden på ${DAYS[i].toLowerCase()}">×</button></div></div>`; }).join('')}
+      <p class="so-note warnc" data-dmid ${f.midnight ? '' : 'hidden'}>00:00 betyder ingen tid hos Tibber. Välj till exempel 23:59.</p>
+      <div class="btns"><button data-dact="copy" ${f.copy ? '' : 'hidden'}>Samma tid tis–fre som måndag</button>
+        <button data-dact="undo" ${f.dirty ? '' : 'hidden'} ${saving ? 'disabled' : ''}>Ångra</button>
+        <button class="save" data-dact="save" ${f.dirty ? '' : 'hidden'} ${saving || f.midnight ? 'disabled' : ''}>${saving ? 'Sparar …' : 'Spara'}</button></div>
+      <p class="so-note">Tibber laddar klart till nästa avresetid. Inget skickas förrän du trycker på Spara.</p>`);
+  }
+  document.addEventListener('input', e => {
+    const id = e.target.dataset && e.target.dataset.dep; if (!id) return;
+    // En halvskriven tid har inget värde: då gäller den sparade tiden
+    if (e.target.value) depSet(id, e.target.value.slice(0, 5)); else delete dd[id];
+    const el = $('avresa'), f = depState(), row = e.target.closest('.srow'), q = s => el.querySelector(s);
+    row.classList.toggle('edit', dd[id] !== undefined); row.querySelector('.dx').classList.toggle('off', !depVal(id));
+    q('[data-dmid]').hidden = !f.midnight; q('[data-dact=copy]').hidden = !f.copy;
+    for (const b of ['undo', 'save']) q(`[data-dact=${b}]`).hidden = !f.dirty;
+    q('[data-dact=save]').disabled = f.midnight; el._html = null;
+  });
+  // Rita ikapp det som väntade medan fältet var aktivt, men låt ett klick på Spara hinna först
+  document.addEventListener('focusout', e => { if (e.target.dataset && e.target.dataset.dep) setTimeout(render, 400); });
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('button[data-dact]'); if (!b || b.disabled) return;
+    if (document.activeElement && document.activeElement.dataset.dep) document.activeElement.blur();
+    const a = b.dataset.dact, ids = deps();
+    if (a === 'clear') depSet(b.dataset.dep, '');
+    if (a === 'undo') for (const k of Object.keys(dd)) delete dd[k];
+    if (a === 'copy') { const v = depVal(ids[0]); for (const id of ids.slice(1, 5)) if (depUsable(id)) depSet(id, v); }
+    if (a !== 'save') return render();
+    if (saving || !C.controls || depState().midnight) return;
+    saving = true; render();
+    const fail = [];
+    for (const [i, id] of ids.entries()) {
+      const value = dd[id]; if (value === undefined) continue;
+      try {
+        const r = await fetch('api/control', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'time', value, entity: id }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || r.statusText);
+        delete dd[id]; ds[id] = { v: value, until: Date.now() + 15000 };
+      } catch (x) { fail.push(`${DAYS[i].toLowerCase()} (${x.message})`); }
+    }
+    saving = false; render();
+    toast(fail.length ? 'Kunde inte spara ' + fail.join(', ') : 'Avresetiderna är sparade hos Tibber');
+  });
 
   // ---------- Styrning ----------
   function renderControl() {
@@ -178,16 +306,25 @@
   function renderSession() {
     const kwh = num(C.session_kwh), min = num(C.session_min), price = num(C.price), extra = +C.price_extra || 0;
     const avg = kwh != null && min > 1 ? kwh / (min / 60) : null;
-    const soc = num(C.car_soc), target = num(C.car_target) ?? 100;
-    const left = soc != null ? Math.max(0, (target - soc) / 100 * 77.4) : null;
+    const soc = num(C.car_soc), target = num(C.car_target);
+    const left = soc != null && target != null ? Math.max(0, (target - soc) / 100 * 77.4) : null;
     const w = num(C.power), eta = left != null && w > 500 ? left / (w / 1000) * 60 : null;
+    if (D.unstarted) {
+      $('session').innerHTML = `<div class="eyebrow">Den här laddningen</div><h3>${D.kwh != null ? `${nf(D.kwh, 1)} kWh planerat` : 'Inte börjat'}</h3>
+        <div class="kvs">
+          ${kv('Startar', PL.starts(D) || '–', '', 'txt')}${kv('Beräknad kostnad', D.cost == null ? '–' : nf(D.cost, 2), 'kr')}
+          ${kv('Elpris nu', price == null ? '–' : nf(price + extra, 2), 'kr/kWh')}${kv('Kvar till gränsen', nf(left, 1), 'kWh')}
+        </div>
+        <p class="so-note">Kvar till gränsen utgår från ett 77,4 kWh-batteri.</p>`;
+      return;
+    }
     $('session').innerHTML = `<div class="eyebrow">Den här laddningen</div><h3>${nf(kwh, 1)} kWh sedan bilen kopplades in</h3>
       <div class="kvs">
         ${kv('Tid', dur(min))}${kv('Snitteffekt', nf(avg, 1), 'kW')}
         ${kv('Elpris nu', price == null ? '–' : nf(price + extra, 2), 'kr/kWh')}${kv('Ungefärlig kostnad', kwh != null && price != null ? nf(kwh * (price + extra), 0) : '–', 'kr')}
-        ${kv('Kvar till målet', nf(left, 1), 'kWh')}${kv('Klar om', eta == null ? (num(C.car_charge_time) != null && charging() ? dur(num(C.car_charge_time)) : '–') : dur(eta))}
+        ${kv('Kvar till gränsen', nf(left, 1), 'kWh')}${kv('Klar om', eta == null ? (num(C.car_charge_time) != null && charging() ? dur(num(C.car_charge_time)) : '–') : dur(eta))}
       </div>
-      <p class="so-note">Kostnaden räknas med nuvarande elpris inklusive nät och skatt (${nf(extra, 3)} kr/kWh). Kvar till målet utgår från ett 77,4 kWh-batteri.</p>`;
+      <p class="so-note">Kostnaden räknas med nuvarande elpris inklusive nät och skatt (${nf(extra, 3)} kr/kWh). Kvar till gränsen utgår från ett 77,4 kWh-batteri.</p>`;
   }
 
   // ---------- Smart laddning ----------
@@ -211,7 +348,7 @@
     const soc = num(C.car_soc), loc = st(C.car_location);
     const yes = id => on(id) == null ? '–' : on(id) ? 'Ja' : 'Nej';
     $('car').innerHTML = `<div class="eyebrow">Kia EV6</div><h3>${soc == null ? '–' : Math.round(soc)} % · ${nf(num(C.car_range), 0)} km</h3>
-      ${srow('Mål / AC-gräns', `${nf(num(C.car_target), 0)} / ${nf(num(C.ac_limit), 0)}`, '%')}
+      ${srow('Laddgräns', nf(num(C.car_target), 0), '%')}
       ${srow('Räckvidd vid AC-gräns', nf(num(C.target_range_ac), 0), 'km')}
       ${srow('Kabel i bilen', yes(C.car_plug))}
       ${srow('Bilen säger att den laddar', yes(C.car_charging))}
@@ -244,7 +381,7 @@
 
   // ---------- Historik ----------
   async function getJSON(u) { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText); return r.json(); }
-  let days = [], prices = [], months = [];
+  let days = [], prices = [], months = [], evy = null;
   function renderDays() {
     const el = $('days');
     if (!days.length) { el.innerHTML = '<div class="eyebrow">Senaste 30 dagarna</div><div class="empty">Ingen historik.</div>'; return; }
@@ -268,12 +405,17 @@
     const by = (y, mo) => months.filter(m => { const d = new Date(m[0]); return d.getFullYear() === y && (mo == null || d.getMonth() === mo); }).reduce((a, m) => a + v(m), 0);
     const thisM = by(cy, cm), lastM = cm ? by(cy, cm - 1) : by(cy - 1, 11), year = by(cy, null), prevY = by(cy - 1, null);
     const odo = num(C.odometer), cons = num(C.avg_consumption), consKwh = cons == null ? null : cons > 50 ? cons / 10 : cons;
+    const sumY = k => evy.months.reduce((s, m) => s + m[k], 0);
+    // Årets egen snittförbrukning när den finns, annars de senaste 30 dagarnas
+    const yearKwh100 = evy && sumY('km') ? sumY('used') / sumY('km') * 100 : consKwh;
     $('totals').innerHTML = `<div class="eyebrow">Laddat hemma</div><h3>${nf(year, 0)} kWh i år</h3>
       ${srow('Den här månaden', nf(thisM, 0), 'kWh')}${srow('Förra månaden', nf(lastM, 0), 'kWh')}
       ${srow(`Hela ${cy - 1}`, prevY ? nf(prevY, 0) : '–', 'kWh')}
+      ${evy ? srow('Varav solel i år', nf(sumY('solar'), 0), 'kWh') + srow('Laddat borta i år', 'ca ' + nf(Math.round(sumY('away') / 10) * 10, 0), 'kWh') : ''}
       ${srow('Mätarställning laddbox', nf(num(C.energy_total), 0), 'kWh')}
-      ${srow('Räcker till ungefär', consKwh ? nf(year / consKwh * 100, 0) : '–', 'km i år')}
-      <p class="so-note">Månader räknas från laddboxens energimätare. Negativa värden (mätaren nollställdes i april 2026) räknas som noll.</p>`;
+      ${srow('Räcker till ungefär', yearKwh100 ? nf(year / yearKwh100 * 100, 0) : '–', 'km i år')}
+      <p class="so-note">Månader räknas från laddboxens energimätare.</p>
+      <a class="btn primary-link" href="ev6.html#charging-year" style="margin-top:12px">Årets laddning, sol och borta →</a>`;
   }
   function powerChart(points) {
     if (!points.length) return '<div class="empty">Ingen laddning senaste dygnet.</div>';
@@ -300,9 +442,9 @@
       const [d, p, m] = await Promise.all([
         getJSON(`api/daily?entity=${encodeURIComponent(C.energy_total)}&days=30`),
         getJSON(`api/daily?entity=${encodeURIComponent(C.price)}&days=30&stat=mean`).catch(() => ({ points: [] })),
-        getJSON(`api/monthly?entity=${encodeURIComponent(C.energy_total)}&months=24`).catch(() => ({ points: [] })),
+        getJSON('api/charging-year').catch(() => null),
       ]);
-      days = d.points.map(([t, v]) => [tsOf(t), v]); prices = p.points.map(([t, v]) => [tsOf(t), v]); months = m.points.map(([t, v]) => [tsOf(t), v]);
+      days = d.points.map(([t, v]) => [tsOf(t), v]); prices = p.points.map(([t, v]) => [tsOf(t), v]); if (m) { evy = m; months = m.home_months.map(([t, v]) => [tsOf(t), v]); }
     } catch (e) { console.error(e); }
     for (const f of [renderDays, renderTotals]) { try { f(); } catch (e) { console.error(f.name, e); } }
   }
@@ -316,9 +458,10 @@
       const live = connected && !bad(states[C.car_state]);
       $('badge').className = 'badge ' + (live ? 'live' : 'stale');
       $('badge').lastElementChild.textContent = live ? 'Live · Home Assistant' : 'Väntar på data';
+      D = PL.read(C, st);
       // rita inte om styrningen medan en rullista är öppen
       const focusSel = document.activeElement && document.activeElement.tagName === 'SELECT';
-      for (const f of [renderHero, focusSel ? null : renderControl, renderSession, renderSmart, renderCar, renderPhases, renderHardware]) { if (!f) continue; try { f(); } catch (e) { console.error(f.name, e); } }
+      for (const f of [renderHero, renderReward, renderPlan, renderDepartures, focusSel ? null : renderControl, renderSession, renderSmart, renderCar, renderPhases, renderHardware]) { if (!f) continue; try { f(); } catch (e) { console.error(f.name, e); } }
     });
   }
   function tick() {

@@ -273,6 +273,36 @@ async function monthly(id, months, stat = 'change') {
   return data;
 }
 
+// ---------- Årets laddning (hemma från elnätet, hemma på solel, borta) ----------
+// Själva räkningen ligger i kortet (public/ev-charging-year-card.js), så att sajten och HA visar samma siffror.
+await import('./public/ev-charging-year-card.js');
+const EVY = globalThis.EvChargingYear, EVY_CFG = EVY.mergeConfig(CONFIG.charging_year);
+const evyMonths = new Map(), evyCache = new Map();
+const evyStats = (ids, a, b, period, types) => haCall({ type: 'recorder/statistics_during_period', start_time: new Date(a).toISOString(), end_time: new Date(b).toISOString(),
+  statistic_ids: ids, period, types, units: { energy: 'kWh', distance: 'km' } }, 30000);
+async function chargingYear(y) {
+  const now = Date.now(), cur = Number(new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric' }).format(now));
+  if (!y) y = cur;
+  if (!Number.isInteger(y) || y < Math.min(EVY_CFG.first_year, cur) || y > cur) throw Object.assign(new Error('Året finns inte'), { code: 400 });
+  const hit = evyCache.get(y);
+  if (hit && now - hit.at < 30 * 60 * 1000) return hit.data;
+  return shared('evy|' + y, async () => {
+    const months = await EVY.year(EVY_CFG, evyStats, y, { get: k => evyMonths.get(k), set: (k, v) => evyMonths.set(k, v) });
+    const id = EVY_CFG.entities.charger;
+    // Laddat hemma per månad sedan förra årets början (mätaren som inte tappade värden i april 2026)
+    const h = await evyStats([id], EVY.monthStart(cur - 1, 0), now, 'month', ['change']);
+    let places = [];
+    try {
+      const q = new URLSearchParams({ start: new Date(EVY.monthStart(y, 0)).toISOString(), end: new Date(EVY.monthStart(y + 1, 0)).toISOString() });
+      const r = await fetch(`${HA_URL}/api/calendars/${encodeURIComponent(EVY_CFG.entities.away_log)}?${q}`, { headers: { Authorization: `Bearer ${HA_TOKEN}` }, signal: AbortSignal.timeout(15000) });
+      if (r.ok) places = EVY.places(await r.json());
+    } catch (e) { console.warn('Bortaladdning:', e.message); }
+    const data = { year: y, months, places, home_months: (h[id] || []).filter(r => r.change != null).map(r => [r.start, r.change]) };
+    evyCache.set(y, { at: Date.now(), data });
+    return data;
+  });
+}
+
 // ---------- Kalender (kioskens kolumn) ----------
 // Bara kalendrar som står i config.calendar läses. Händelserna hämtas via HA:s REST-API och sparas 5 min.
 const CAL = CONFIG.calendar || {};
@@ -397,6 +427,14 @@ function validLayout(l) {
     const t = l.title;
     if (!t || typeof t !== 'object' || Array.isArray(t) || Object.keys(t).some(k => !['x', 'y', 'hide'].includes(k))) return false;
     if ((t.x != null && !num(t.x)) || (t.y != null && !num(t.y)) || (t.hide != null && typeof t.hide !== 'boolean')) return false;
+  }
+  if (l.views != null) {
+    // egna platser per layout: { band|four: { ruta: { x, y } } }
+    if (typeof l.views !== 'object' || Array.isArray(l.views) || Object.keys(l.views).some(k => !['band', 'four'].includes(k))) return false;
+    for (const v of Object.values(l.views)) {
+      if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).length > 30) return false;
+      for (const [k, b] of Object.entries(v)) if (!/^[a-z0-9]{1,12}$/.test(k) || !b || typeof b !== 'object' || Object.keys(b).some(q => q !== 'x' && q !== 'y') || !num(b.x) || !num(b.y)) return false;
+    }
   }
   if (l.temps != null) {
     if (typeof l.temps !== 'object' || Array.isArray(l.temps) || Object.keys(l.temps).length > 40) return false;
@@ -546,6 +584,7 @@ async function control(body) {
     || (act0 === 'alarm' && !!(ALARM && ALARM.entity === ent0))
     || (act0 === 'stove' && !!(STOVE && STOVE.controls && (STOVE.fans || []).length))
     || (act0 === 'button' && allow('buttons').has(ent0))
+    || (act0 === 'time' && allow('times').has(ent0))
     || (act0 === 'vacuum_fan' && !!(VAC && VAC.controls && VAC.fan && VAC.entity === ent0));
   const hpOk = !!(HP.controls && HP.climate);
   if (!ftxOk && !hpOk) throw Object.assign(new Error('Styrning är avstängd'), { code: 403 });
@@ -580,6 +619,12 @@ async function control(body) {
     const s = states.get(entity);
     if (!s || !inList(s.attributes.options, value)) throw Object.assign(new Error('Ogiltigt val'), { code: 400 });
     call = [entity.split('.')[0], 'select_option', entity, { option: value }];
+  } else if (action === 'time' && ftxOk) {
+    // avresetider hos Tibber: "HH:MM", eller tom sträng som tar bort tiden (integrationen räknar 00:00 som ingen tid)
+    const s = states.get(entity);
+    if (!s || s.state === 'unavailable') throw Object.assign(new Error('Tiden går inte att ändra just nu'), { code: 400 });
+    if (typeof value !== 'string' || value === '00:00' || !/^(([01]\d|2[0-3]):[0-5]\d)?$/.test(value)) throw Object.assign(new Error('Ogiltig tid'), { code: 400 });
+    call = ['time', 'set_value', entity, { time: (value || '00:00') + ':00' }];
   } else if (action === 'script' && ftxOk) {
     // skript körs via script.turn_on; ev. variabler kommer från config, aldrig från webbläsaren
     const page = PAGES.find(x => (x.scripts || []).includes(entity)), vars = (page && page.script_vars && page.script_vars[entity]) || null;
@@ -1071,7 +1116,7 @@ const server = http.createServer(async (req, res) => {
       if (!validLayout(layout)) return json(res, 400, { error: 'Ogiltig layout' });
       await mkdir(DATA_DIR, { recursive: true });
       const tmp = LAYOUT_FILE + '.tmp';
-      await writeFile(tmp, JSON.stringify({ boxes: layout.boxes || {}, hotspots: layout.hotspots || {}, locks: layout.locks || {}, temps: layout.temps || {}, ...(layout.title ? { title: layout.title } : {}), saved: new Date().toISOString() }, null, 1));
+      await writeFile(tmp, JSON.stringify({ boxes: layout.boxes || {}, hotspots: layout.hotspots || {}, locks: layout.locks || {}, temps: layout.temps || {}, ...(layout.title ? { title: layout.title } : {}), ...(layout.views ? { views: layout.views } : {}), saved: new Date().toISOString() }, null, 1));
       await rename(tmp, LAYOUT_FILE);
       return json(res, 200, { ok: true });
     }
@@ -1103,6 +1148,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/battery') return json(res, 200, CONFIG.battery || {});
     if (url.pathname === '/api/timeline') return json(res, 200, CONFIG.timeline || {});
     if (url.pathname === '/api/timeline/stats') return json(res, 200, await timelineStats(url.searchParams));
+    if (url.pathname === '/api/charging-year') return json(res, 200, await chargingYear(Number(url.searchParams.get('year')) || 0));
     if (url.pathname === '/api/car') return json(res, 200, CONFIG.car || {});
     if (url.pathname === '/api/temps') return json(res, 200, CONFIG.temps || {});
     if (url.pathname === '/api/spa') return json(res, 200, CONFIG.spa || {});

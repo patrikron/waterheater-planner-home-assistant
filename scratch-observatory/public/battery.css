@@ -44,3 +44,19 @@
 @media (max-width:700px){.bt-img{justify-self:center}.bt-grp .crow{grid-template-columns:minmax(0,1fr) auto}}
 @media (prefers-reduced-motion:reduce){.bt-img .lvl{animation:none!important}}
 body[data-page=batteri] .wgrid{grid-auto-flow:dense}
+
+/* Planen från Batteriplaneraren (0.72.0) */
+.bp-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+#bplan .dchart{margin-bottom:16px}
+.bp-kvs{margin:0 0 16px;padding-top:0;border-top:0}
+.bp-err{border:1px solid var(--red);border-radius:6px;background:color-mix(in srgb,var(--red) 14%,transparent);padding:9px 12px;margin-bottom:14px;font-size:12.5px;overflow-wrap:anywhere}
+.bp-err b{display:block}
+.lp-read i.ut{background:var(--gold)}.lp-bar.ut{fill:var(--gold)}
+.bp-area{fill:color-mix(in srgb,var(--text) 10%,transparent)}
+.dchart .bp-t{fill:var(--muted)}
+.bp-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px;margin-top:4px}
+.bp-pass{display:grid;grid-template-columns:4px minmax(0,1fr) auto;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
+.bp-pass>i{border-radius:2px;background:var(--sage)}.bp-pass.out>i{background:var(--gold)}
+.bp-pass b,.bp-pass span{display:block}.bp-pass b{font-size:14px;font-weight:600;min-height:1.3em}.bp-pass b small{font-size:.72em;color:var(--muted);font-weight:500;margin-left:3px}
+.bp-pass span{font-size:12px;color:var(--muted)}.bp-pass .r{text-align:right;white-space:nowrap}
+@media (max-width:700px){.bp-list{grid-template-columns:1fr}}

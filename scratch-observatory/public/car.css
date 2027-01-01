@@ -15,7 +15,7 @@
 .carsvg.live .body{stroke:var(--sage)}
 .car-hero .hbig{color:var(--sage)}
 
-.car-ctl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px 22px;margin-top:6px}
+.car-ctl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 28px;margin-top:6px}
 .cgroup{display:flex;flex-direction:column;gap:9px;min-width:0;padding-right:4px}
 .cgroup .crow{grid-template-columns:72px minmax(0,1fr)}
 .car-ctl .btns,.tgls{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-start}
@@ -49,6 +49,44 @@
 .tchip.warn{border-color:var(--c-c0503f);color:#fff;background:var(--c-7a2a20)}
 .srow.dim span,.srow.dim b{color:var(--dim)}
 #soc-chart .so-big{height:220px}
-@media (max-width:1300px){.car-ctl{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media (max-width:900px){.car-ctl{grid-template-columns:repeat(2,minmax(0,1fr))}.carw{width:220px}}
+@media (max-width:900px){.carw{width:220px}}
 @media (max-width:700px){.car-ctl{grid-template-columns:1fr}.carw{grid-column:1/-1;justify-self:center}.mbars{grid-template-columns:repeat(7,minmax(0,1fr))}.mbars .so-day:nth-child(-n+6){display:none}}
+
+/* Laddplanen (0.69.0): lång text får brytas */
+.srow.wrap b{white-space:normal;text-align:right}
+.kv b.txt{font-size:14px;line-height:1.5}
+.srow.rw-on b{color:var(--sage)}
+
+/* En ruta per ämne i full bredd, med två spalter inuti (0.73.0) */
+.car-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 32px;align-items:start}
+.car-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:16px 32px;align-items:start}
+.car-two.even{grid-template-columns:repeat(2,minmax(0,1fr))}
+.car-two .dchart{margin:0}
+.car-page .srow:last-of-type{border-bottom:0}
+.car-page .btn.primary-link{margin:12px 0 0}
+.car-page .cbtn{min-height:42px;font-size:13px}
+.car-page .cbtn.heat,.car-page .cbtn.cool{align-items:center}
+.car-page .ctl-seg.mini{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.car-page .ctl-seg.mini button{justify-content:center;padding:8px 2px;white-space:nowrap}
+.car-page .btns.three{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:6px}
+.car-page .btns.three .cbtn{align-items:center}
+.car-page .tgls{display:grid;grid-template-columns:1fr;gap:7px}
+.car-page .tgls .tgl{min-height:34px;justify-content:flex-start}
+.car-upd{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px 20px;border-top:1px solid var(--line);padding-top:12px}
+.car-upd .btns{flex:none;flex-wrap:nowrap}
+.car-more{display:flex;width:100%;justify-content:space-between;align-items:center;margin-top:14px;padding:10px 0 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none;color:var(--muted)}
+.car-more:hover{background:none;color:var(--text)}
+.car-more svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;transition:transform .15s}
+.car-more[aria-expanded=true] svg{transform:rotate(180deg)}
+#tech{margin-top:12px}#tech .eyebrow{color:var(--gold);margin-bottom:4px}
+.car-foot{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);align-items:center}
+.car-line{display:flex;align-items:center;gap:14px;min-width:0}
+.car-line .eyebrow{flex:none}
+.car-line .btns{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;justify-content:flex-start}
+.car-rows{columns:2;column-gap:32px}.car-rows .srow{break-inside:avoid}
+@media (max-width:700px){.car-cols,.car-two,.car-two.even{grid-template-columns:minmax(0,1fr)}.car-rows{columns:1}.car-upd{flex-direction:column;align-items:stretch}.car-upd .btns{display:grid;grid-template-columns:1fr 1fr}.car-page .tgls{grid-template-columns:1fr 1fr}}
+@media (min-width:901px) and (max-width:1300px){.car-hero .carw{width:240px}.car-hero .hside .kv b{font-size:14px}.car-hero .hside .kv span{letter-spacing:.8px}}
+.car-rows .srow span{min-width:0;overflow-wrap:anywhere}
+@media (max-width:420px){.car-page .bodyw{grid-template-columns:100px minmax(0,1fr)}.car-page .topsvg{width:100px;height:157px}}
+.car-hero .kv b.txt{white-space:normal}
+.car-page .cbtn{align-items:center;text-align:center}.car-page .tgls .tgl{text-align:left}

@@ -110,6 +110,7 @@ main{max-width:1700px;margin:0 auto;padding:0 28px 28px}
 .box .row b{display:block;color:var(--text);font-size:13px;font-weight:600}
 .box .soc{height:5px;border:1px solid color-mix(in srgb,var(--text) 40%,transparent);border-radius:2px;margin-top:6px;overflow:hidden}
 .box .soc span{display:block;height:100%;background:var(--sage)}
+.box .soc{position:relative}.box .soc i{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--gold)}
 .box svg.spark{width:100%;height:46px;display:block;margin-top:6px;overflow:visible}
 .spark .ln{fill:none;stroke:var(--orange);stroke-width:1.4;vector-effect:non-scaling-stroke}
 .spark .ar{fill:color-mix(in srgb,var(--orange) 12%,transparent)}
@@ -304,6 +305,7 @@ body[data-page=oversikt] .nav-item[data-page=oversikt] svg,body[data-page=varmva
 .box .pst b{font-size:14px;color:var(--gold);font-weight:600}
 .box .pst b small{font-size:9px;color:var(--muted);font-weight:500}
 .box .s.s2{font-size:10.5px;margin-top:0}
+.box .s.two{white-space:normal}
 /* ---------- Styrning i detaljpanelen ---------- */
 .dctl{border:1px solid var(--line2);border-radius:4px;padding:12px 14px;margin-bottom:12px;background:color-mix(in srgb,var(--orange) 4%,transparent)}
 .dctl:empty{display:none}
@@ -932,6 +934,10 @@ body:not(.kiosk) .pa{left:auto;right:max(20px,env(safe-area-inset-right));bottom
 .stage.night .battimg{opacity:calc(var(--bo,.5) * .8)}
 body.edit .battimg{pointer-events:none}
 @media (prefers-reduced-motion:reduce){.battimg .lvl{animation:none!important}}
+
+/* Grid Rewards-markering på laddboxrutan (0.71.0) */
+.box .k.tagged::after{display:none}
+.box .k em{margin-left:auto;flex:none;font:700 8.5px/1 var(--mono);letter-spacing:.3px;padding:3px 4px;border-radius:3px;color:var(--bg);background:var(--sage)}
 /* Kapslar (Inställningar: Rutor som kapslar, 0.69.0): liten rund ruta med ikon + värde, fälls ut vid första trycket */
 .box .pline{display:none}
 body.pills .box.pill{width:auto;max-width:none;padding:5px 13px 5px 5px;border-radius:999px;--pc:var(--gold)}
@@ -974,10 +980,6 @@ body.pills .box.pill[data-id=elpris]{--pc:var(--gold)}body.pills .box.pill[data-
 @media (prefers-reduced-motion:reduce){.earr.on{animation:none}}
 @media (max-width:900px){.eband,.eband[style*="--n: 3"]{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.earr{display:none}.etile{padding:12px 14px}.etile .v{font-size:30px}}
 /* Fyra stora runt huset (Inställningar: Layout på översikten = Fyra stora runt huset) */
-body.four .boxes{display:flex;flex-wrap:wrap;align-content:flex-end;justify-content:center;gap:8px;padding:0 1.5% 1.6%;box-sizing:border-box}
-body.four .box.pill{position:relative;left:auto!important;top:auto!important}
-body.four .box.pill .pico{width:26px;height:26px}
-body.four .box.pill .pico .bi{width:14px;height:14px}
 body.four .box.big{width:clamp(200px,21cqw,330px);padding:12px 16px 12px;border-radius:10px;z-index:5}
 body.four .box.big .k{font-size:clamp(10px,.85cqw,12.5px)}
 body.four .box.big .k .bi{width:15px;height:15px}

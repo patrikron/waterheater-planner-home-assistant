@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="ftx.css">
 <link rel="stylesheet" href="charger.css">
 <link rel="stylesheet" href="car.css">
+<style>ev-charging-year-card{--primary-text-color:var(--text);--secondary-text-color:var(--muted);--ha-card-background:var(--panel)}</style>
 </head>
 <body data-page="ev6">
 <nav class="side" aria-label="Meny">
@@ -44,24 +45,22 @@
     <span id="clock" class="mono"></span>
   </div>
 </header>
-<main id="cmain" class="wgrid">
+<main id="cmain" class="wgrid car-page">
   <section class="wcard hero car-hero" id="hero"></section>
-  <section class="wcard full" id="control"></section>
-  <section class="wcard" id="body"></section>
-  <section class="wcard" id="battery"></section>
-  <section class="wcard" id="charge"></section>
-  <section class="wcard span2"><div class="dchart flat" id="soc-chart"></div></section>
-  <section class="wcard" id="today"></section>
-  <section class="wcard span2" id="driving"></section>
-  <section class="wcard" id="energy"></section>
-  <section class="wcard span2" id="months"></section>
-  <section class="wcard" id="location"></section>
-  <section class="wcard" id="warnings"></section>
-  <section class="wcard" id="schedule"></section>
-  <section class="wcard" id="updates"></section>
+  <section class="wcard full" id="charge"></section>
+  <section class="wcard full" id="climate"></section>
+  <section class="wcard full car-two" id="batt"><div id="battery"></div><div class="dchart flat" id="soc-chart"></div></section>
+  <section class="wcard full" id="cond"></section>
+  <section class="wcard full" id="driving"></section>
+  <section class="wcard full car-two even" id="trip"><div id="today"></div><div id="energy"></div></section>
+  <section class="wcard full" id="months"></section>
+  <section class="wcard full" id="charging-year"><div class="eyebrow" style="margin-bottom:10px">Årets laddning</div><ev-charging-year-card id="evy"></ev-charging-year-card></section>
+  <section class="wcard full" id="updates"></section>
 </main>
 </div>
 <div id="toast" class="toast" hidden></div>
+<script src="laddplan.js"></script>
+<script src="ev-charging-year-card.js"></script>
 <script src="car.js"></script>
 </body>
 </html>

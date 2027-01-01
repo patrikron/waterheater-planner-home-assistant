@@ -19,10 +19,10 @@
   ];
   // Val med flera lägen: [nyckel, rubrik, [[värde, knapptext, beskrivning], ...]]
   const PICKS = [
-    ['box_layout', 'Layout på översikten', [
+    ['box_layout', 'Layout', [
       ['standard', 'Vanlig', 'Alla rutor ligger på husbilden där du har placerat dem.'],
-      ['band', 'Energiraden överst', 'Solpaneler, Batteri, Huset och Elnät visas som stora rutor i en rad ovanför husbilden, med pilar för vart elen går. Övriga rutor blir kapslar på bilden.'],
-      ['four', 'Fyra stora runt huset', 'Solpaneler, Batteri, Huset och Elnät blir stora rutor på bilden med streck till huset. Övriga rutor blir kapslar i en rad längst ned på bilden.']]],
+      ['band', 'Energiraden överst', 'Solpaneler, Batteri, Huset och Elnät visas som stora rutor i en rad ovanför husbilden, med pilar för vart elen går. Övriga rutor blir kapslar på bilden. I kiosken ligger de fyra stora rutorna på bilden i stället.'],
+      ['four', 'Fyra stora runt huset', 'Solpaneler, Batteri, Huset och Elnät blir stora rutor på bilden med streck till huset. Övriga rutor blir kapslar med streck.']]],
   ];
   const LIMITS = [
     { title: 'Huset (förbrukning)', keys: ['house_low_kw', 'house_high_kw', 'house_max_kw'],
@@ -44,7 +44,7 @@
     const err = problem();
     $('set').innerHTML = `<div class="wh"><div><div class="eyebrow">Översikten och kiosken</div><h3>Visning</h3></div>
         <div class="btns"><button data-act="reset" ${dirty() ? '' : 'disabled'}>Ångra</button><button class="primary" data-act="save" ${dirty() && !err ? '' : 'disabled'}>Spara</button></div></div>
-      <div class="srows">${PICKS.map(([k, l, opts]) => { const cur = opts.find(o => o[0] === S[k]) || opts[0]; return `<div class="srow spick"><div><b>${esc(l)}</b><small>${esc(cur[2])} Gäller översikten, inte kiosken.</small></div>
+      <div class="srows">${PICKS.map(([k, l, opts]) => { const cur = opts.find(o => o[0] === S[k]) || opts[0]; return `<div class="srow spick"><div><b>${esc(l)}</b><small>${esc(cur[2])} Gäller översikten och kiosken. Varje layout sparar egna platser när du redigerar.</small></div>
         <div class="pseg" role="group">${opts.map(([v, t]) => `<button type="button" data-pick="${k}" data-val="${v}" aria-pressed="${cur[0] === v}">${esc(t)}</button>`).join('')}</div></div>`; }).join('')}${TOGGLES.map(([k, l, d]) => `<div class="srow"><div><b>${esc(l)}</b><small>${esc(d)}</small></div>
         <button class="tgl ${S[k] ? 'on' : ''}" data-tgl="${k}" aria-pressed="${!!S[k]}"><i></i>${S[k] ? 'På' : 'Av'}</button></div>`).join('')}</div>
       <div class="eyebrow sgap">Gränser för färgerna</div>
