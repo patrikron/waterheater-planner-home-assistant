@@ -405,7 +405,7 @@
   }
   window.addEventListener('resize', () => fitMenu());
   if (kmenu) {
-    kmenu.addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b && window.ObsHouse && window.ObsHouse.open) window.ObsHouse.open(b.dataset.open); });
+    kmenu.addEventListener('click', e => { if (e.target.closest('[data-edit]')) { const eb = document.getElementById('edit-btn'); if (eb) eb.click(); return; } const b = e.target.closest('[data-open]'); if (b && window.ObsHouse && window.ObsHouse.open) window.ObsHouse.open(b.dataset.open); });
     const cnt = document.getElementById('kmenu-lights');
     window.addEventListener('obs-render', () => {
       const n = window.ObsHouse && window.ObsHouse.lightsOn ? window.ObsHouse.lightsOn() : 0;

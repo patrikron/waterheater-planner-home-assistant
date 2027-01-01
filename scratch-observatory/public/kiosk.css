@@ -268,3 +268,7 @@ body.menu-icons .kmenu button{padding:0 14px}
 .kcal .kdays{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;touch-action:pan-y;-webkit-overflow-scrolling:touch}
 .kcal .kdays::-webkit-scrollbar{display:none}
 .kcal .kdays::after{position:sticky;display:block;bottom:0;margin-top:-46px}
+
+/* Redigera layout i kiosken (0.76.0): redigeringsraden svävar överst, menyn döljs medan man redigerar */
+body.kiosk .edit-bar{position:fixed;top:10px;left:12px;right:calc(clamp(270px,24vw,400px) + 12px);z-index:80;border-radius:12px}
+body.kiosk.edit .kmenu,body.kiosk.edit .kmedia{opacity:.25;pointer-events:none}
