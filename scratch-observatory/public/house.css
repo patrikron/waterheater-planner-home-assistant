@@ -1008,5 +1008,7 @@ svg.pgraph{display:block;width:100%;height:auto;overflow:visible;margin-top:4px}
 .pgseg small{display:block;font-size:9px;font-weight:400}
 /* 0.76.1: kapselns status på egen rad (namn / status) i stället för en lång rad */
 body.pills .box.pill .ptxt{gap:1px}
-body.pills .box.pill .ptxt em.p2{opacity:.85}
+body.pills .box.pill .ptxt em:not(.p2){font-size:11.5px;font-weight:600;color:var(--text);opacity:.92}
+body.pills .box.pill .ptxt em.p2{font-size:9.5px;color:var(--muted);opacity:.75;letter-spacing:.1px}
 body.pills .box.pill .ptxt em{line-height:1.2}
+body.pills .box.pill .ptxt em.p2::first-letter{text-transform:uppercase}
