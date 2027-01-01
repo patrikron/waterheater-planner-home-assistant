@@ -4,7 +4,7 @@
   'use strict';
   // Temafärg från CSS-variabel (temat sätts av theme.js)
   const TC = n => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim() || '#888';
-  const VERSION = '0.76.0';
+  const VERSION = '0.76.1';
   const $ = id => document.getElementById(id);
   const stage = $('stage'), boxesEl = $('boxes'), hot = $('hot'), wires = $('wires'), handles = $('handles');
   const SVGNS = 'http://www.w3.org/2000/svg';
@@ -750,7 +750,7 @@
   const fourOn = () => mode() === 'four';
   // Standardplatser i Fyra stora: de stora rutorna runt huset, kapslarna längs kanterna så att inget hamnar under en stor ruta
   const FOUR = { nat: { x: 24, y: 3 }, sol: { x: 48, y: 3 }, batt: { x: 76, y: 12 }, hus: { x: 38, y: 64 },
-    vader: { x: 1.5, y: 27 }, ftx: { x: 1.5, y: 36 }, vv: { x: 1.5, y: 45 }, elpris: { x: 1.5, y: 55 }, kostnad: { x: 61, y: 64 },
+    vader: { x: 1.5, y: 24.5 }, ftx: { x: 1.5, y: 34.5 }, vv: { x: 1.5, y: 44.5 }, elpris: { x: 1.5, y: 55 }, kostnad: { x: 61, y: 64 },
     vp: { x: 84, y: 3 }, ev6: { x: 84, y: 45 }, ladd: { x: 84, y: 60 }, kamin: { x: 84, y: 76 }, match: { x: 84, y: 88 } };
   let fourWas = null, modeWas = null;
   const NOPILL = ['elpris', 'kostnad']; // alltid vanliga rutor (Patrik 2027-01-01)
@@ -809,7 +809,7 @@
       const ic = id === 'vader' ? (st(cfg.outdoor) ? wxIcon(st(cfg.outdoor).state, 'bi wx') : '') : BOX_ICON[id];
       const big = four && BAND.includes(id); el.classList.toggle('big', big);
       const pl = pills && !big && !NOPILL.includes(id) ? pillOf(id, def, r) : null;
-      if (pl) html = `<div class="pline"><span class="pico">${ic || ''}</span><span class="ptxt"><b class="v${r.vc ? ' ' + r.vc : ''}">${pl.v}<small>${esc(pl.u)}</small></b><em>${esc(pl.s)}</em></span></div><div class="pfull">${html}</div>`;
+      if (pl) html = `<div class="pline"><span class="pico">${ic || ''}</span><span class="ptxt"><b class="v${r.vc ? ' ' + r.vc : ''}">${pl.v}<small>${esc(pl.u)}</small></b>${(() => { const i = String(pl.s || '').indexOf(' · '); return i < 0 ? `<em>${esc(pl.s)}</em>` : `<em>${esc(pl.s.slice(0, i))}</em><em class="p2">${esc(pl.s.slice(i + 3))}</em>`; })()}</span></div><div class="pfull">${html}</div>`;
       el.classList.toggle('pill', !!pl); el.classList.toggle('open', !!pl && openPill === id);
       if (html === el._html && ic === el._ic) continue;
       el._html = html; el._ic = ic;
