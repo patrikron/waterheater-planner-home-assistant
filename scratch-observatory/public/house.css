@@ -1012,3 +1012,5 @@ body.pills .box.pill .ptxt em:not(.p2){font-size:11.5px;font-weight:600;color:va
 body.pills .box.pill .ptxt em.p2{font-size:9.5px;color:var(--muted);opacity:.75;letter-spacing:.1px}
 body.pills .box.pill .ptxt em{line-height:1.2}
 body.pills .box.pill .ptxt em.p2::first-letter{text-transform:uppercase}
+/* 0.77.0: batteriets läge som diskret märke vid rubriken */
+.box[data-id="batt"] .k em{background:none;color:var(--muted);border:1px solid color-mix(in srgb,var(--muted) 40%,transparent);font-weight:600;text-transform:none;letter-spacing:.2px}

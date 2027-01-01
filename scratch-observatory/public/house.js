@@ -4,7 +4,7 @@
   'use strict';
   // Temafärg från CSS-variabel (temat sätts av theme.js)
   const TC = n => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim() || '#888';
-  const VERSION = '0.76.2';
+  const VERSION = '0.77.0';
   const $ = id => document.getElementById(id);
   const stage = $('stage'), boxesEl = $('boxes'), hot = $('hot'), wires = $('wires'), handles = $('handles');
   const SVGNS = 'http://www.w3.org/2000/svg';
@@ -216,16 +216,21 @@
       return { tag, v: kw(w), u: 'kW', s: rw && rw.paused && d.plugged && !(w > 50) ? 'Pausas av Tibber' : lbl, s2: kwh != null ? `Laddat ${nf(kwh)} kWh` : '',
         flow: w > 50 ? { cls: '', dir: 'in', w } : null };
     } },
-    batt: { title: 'Batteri', drawer: 'battery', render() {
+    batt: { title: 'Batteri', cls: 'key', drawer: 'battery', render() {
       const B = cfg.battery; if (!B) return { hide: true, custom: '' };
       const d = window.ObsBatt ? window.ObsBatt.read(B, st) : null; // planen (0.72.0)
       const soc = num(B.soc) ?? (d ? d.pct : null), w = battW(), mode = battMode(w);
       const rest = battSleep() ? 'Viloläge' : w == null ? 'Okänd effekt' : soc != null && soc <= (B.min_soc ?? 10) + 0.5 ? 'Vilar (lägsta nivå)' : 'Vilar';
       const lbl = mode === 'in' ? `Laddar ${kw(w)} kW` : mode === 'out' ? `Ger huset ${kw(w)} kW` : rest;
       const inn = num(B.charged_today), out = num(B.used_today), nx = d ? window.ObsBatt.next(d, mode) : null;
-      const r = { v: soc == null ? '–' : Math.round(soc), u: '%', s: lbl, s2: nx && nx.row ? nx.row : inn != null || out != null ? `Idag in ${nf(inn)} · ut ${nf(out)} kWh` : '', soc, socLabel: false, vc: mode === 'in' ? 'saved' : '',
+      // Samma upplägg som Import/Solpaneler/Huset (Patrik 2027-01-01): värde, mätare, Laddat/Urladdat idag. Läget står som märke vid rubriken.
+      const plan = nx ? (nx.event || nx.row || '') : '';
+      const tagTxt = mode === 'in' ? `Laddar ${kw(w)} kW` : mode === 'out' ? `Ger ${kw(w)} kW` : rest.replace(/ \(.*/, '');
+      const minS = B.min_soc ?? 10, pct = soc == null ? null : Math.max(0, Math.min(100, soc));
+      const g = pct == null ? '' : `<div class="gbar ${mode === 'in' ? 'c-low' : 'c-mid'}"><span class="gz"><b class="c-high" style="left:0;width:${minS}%"></b><b class="c-low" style="left:${minS}%;width:${100 - minS}%"></b></span><span class="gf" style="left:0;width:${pct.toFixed(1)}%"></span><i class="gtk" style="left:${minS}%"></i></div>`;
+      return { v: soc == null ? '–' : Math.round(soc), u: '%', g, io: [['in', inn, 'Laddat', 'in'], ['out', out, 'Urladdat', 'out']],
+        tag: [tagTxt, [lbl, plan].filter(Boolean).join(' · ')], ps: plan ? `${lbl} · ${plan}` : lbl,
         flow: mode ? { cls: mode === 'in' ? 'sol' : 'grid', dir: mode, w } : null };
-      return nx && nx.event ? { ...r, u: `% · ${rest.replace(/ \(.*/, '').toLowerCase()}`, s: nx.event, sc: 'two', s2: '' } : r;
     } },
     ev6: { title: 'EV6', drawer: 'car', render() {
       const soc = num(CARC.soc_kia || CARC.soc || cfg.ev_soc), range = num(CARC.range), chg = st(CARC.charging), plug = st(CARC.plug);
@@ -736,7 +741,7 @@
   function pillOf(id, def, r) {
     if (r.custom) return r.pill || null;
     const io = r.io && r.io[0];
-    const sub = r.s || (io && io[1] != null ? `${io[2]} ${nf(io[1])} kWh` : '');
+    const sub = r.ps || r.s || (io && io[1] != null ? `${io[2]} ${nf(io[1])} kWh` : '');
     return { v: r.v, u: r.u, s: (r.title || def.title) + (sub ? ' · ' + sub : '') };
   }
   // Layout på översikten (inställningen box_layout, inte kiosken):
