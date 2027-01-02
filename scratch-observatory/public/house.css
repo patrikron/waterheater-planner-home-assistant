@@ -1014,3 +1014,7 @@ body.pills .box.pill .ptxt em{line-height:1.2}
 body.pills .box.pill .ptxt em.p2::first-letter{text-transform:uppercase}
 /* 0.77.0: batteriets läge som diskret märke vid rubriken */
 .box[data-id="batt"] .k em{background:none;color:var(--muted);border:1px solid color-mix(in srgb,var(--muted) 40%,transparent);font-weight:600;text-transform:none;letter-spacing:.2px}
+/* 0.78.0: storlek per ruta (--bs), inte i mobilens rutnät */
+@media (min-width:901px){.boxes .box{scale:var(--bs,1);transform-origin:0 0}}
+.handles .h.size{width:18px;height:18px;margin:-12px 0 0 -12px;border-radius:4px;background:var(--orange);border:2px solid #fff;cursor:nwse-resize;z-index:7;box-shadow:0 0 0 3px rgba(0,0,0,.35)}
+.handles .h.size::after{content:'';position:absolute;inset:3px;border-right:2px solid #fff;border-bottom:2px solid #fff;opacity:.9}

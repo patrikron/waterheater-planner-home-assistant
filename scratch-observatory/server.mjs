@@ -412,8 +412,9 @@ function validLayout(l) {
   if (!l || typeof l !== 'object' || Array.isArray(l)) return false;
   const num = v => typeof v === 'number' && Number.isFinite(v) && v >= -50 && v <= 150;
   const pt = p => Array.isArray(p) && p.length === 2 && p.every(num);
+  const size = v => v == null || (typeof v === 'number' && Number.isFinite(v) && v >= 0.5 && v <= 1.7); // storlek per ruta (0.78.0)
   for (const b of Object.values(l.boxes || {})) {
-    if (!b || !num(b.x) || !num(b.y)) return false;
+    if (!b || !num(b.x) || !num(b.y) || !size(b.s)) return false;
     if (b.anchor != null && !pt(b.anchor)) return false;
   }
   for (const h of Object.values(l.hotspots || {})) {
@@ -433,7 +434,7 @@ function validLayout(l) {
     if (typeof l.views !== 'object' || Array.isArray(l.views) || Object.keys(l.views).some(k => !['band', 'four'].includes(k))) return false;
     for (const v of Object.values(l.views)) {
       if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).length > 30) return false;
-      for (const [k, b] of Object.entries(v)) if (!/^[a-z0-9]{1,12}$/.test(k) || !b || typeof b !== 'object' || Object.keys(b).some(q => q !== 'x' && q !== 'y') || !num(b.x) || !num(b.y)) return false;
+      for (const [k, b] of Object.entries(v)) if (!/^[a-z0-9]{1,12}$/.test(k) || !b || typeof b !== 'object' || Object.keys(b).some(q => !['x', 'y', 's'].includes(q)) || !num(b.x) || !num(b.y) || !size(b.s)) return false;
     }
   }
   if (l.temps != null) {

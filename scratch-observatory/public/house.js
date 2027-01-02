@@ -4,7 +4,7 @@
   'use strict';
   // Temafärg från CSS-variabel (temat sätts av theme.js)
   const TC = n => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim() || '#888';
-  const VERSION = '0.77.0';
+  const VERSION = '0.78.0';
   const $ = id => document.getElementById(id);
   const stage = $('stage'), boxesEl = $('boxes'), hot = $('hot'), wires = $('wires'), handles = $('handles');
   const SVGNS = 'http://www.w3.org/2000/svg';
@@ -710,7 +710,7 @@
   function placeBoxes() {
     for (const el of boxesEl.children) {
       const b = posOf(el.dataset.id);
-      el.style.left = b.x + '%'; el.style.top = b.y + '%';
+      el.style.left = b.x + '%'; el.style.top = b.y + '%'; el.style.setProperty('--bs', sizeOf(el.dataset.id));
     }
     fitBoxes();
   }
@@ -724,7 +724,7 @@
         const ladd = boxesEl.querySelector('.box[data-id="ladd"]'), lb = posOf('ladd');
         if (ladd && lb) { const bottom = Math.min(Math.min(lb.y, ladd.offsetTop / H * 100) - 1.5, b.anchor[1] - 4); b.x = lb.x; b.y = Math.max(0, bottom - el.offsetHeight / H * 100); }
       }
-      const maxTop = (H - el.offsetHeight) / H * 100 - 1.5;
+      const maxTop = (H - el.offsetHeight * scaleNow(el)) / H * 100 - 1.5;
       el.style.top = Math.max(0, Math.min(b.y, maxTop)) + '%';
     }
   }
@@ -761,6 +761,16 @@
   const NOPILL = ['elpris', 'kostnad']; // alltid vanliga rutor (Patrik 2027-01-01)
   // Varje layout har egna platser för rutorna (layout.views[läge][id] = {x, y}); punkterna på huset delas.
   // Vanlig använder layout.boxes som förut. Saknas en plats gäller Fyra-standarden och sedan den vanliga platsen.
+  // Storlek per ruta (0.78.0): s i samma objekt som platsen, 1 = normal. Gäller inte mobilens rutnät.
+  const sizeOf = id => { const v = posOf(id); return v && v.s > 0 ? v.s : 1; };
+  const scaleNow = el => (getComputedStyle(el).scale || 'none') === 'none' ? 1 : parseFloat(getComputedStyle(el).scale) || 1;
+  // Platsobjektet som redigeras: i Energiraden/Fyra stora skapas en egen kopia för layouten
+  function ownPos(id) {
+    const m = mode(), cur = posOf(id);
+    if (m === 'standard') return layout.boxes[id];
+    const v = (layout.views = layout.views || {})[m] = layout.views[m] || {};
+    return v[id] = v[id] || { x: cur.x, y: cur.y, ...(cur.s ? { s: cur.s } : {}) };
+  }
   function posOf(id) {
     const m = mode(), own = m !== 'standard' && layout.views && layout.views[m] && layout.views[m][id];
     const b = layout.boxes[id] || DEFAULT.boxes[id];
@@ -2274,14 +2284,13 @@
   function startBoxDrag(e, id, el) {
     if (!editing) return;
     e.preventDefault(); el.setPointerCapture(e.pointerId);
-    const r = stage.getBoundingClientRect(), m = mode(), cur = posOf(id);
+    const r = stage.getBoundingClientRect();
     // I Energiraden och Fyra stora sparas platsen bara för den layouten
-    let b = layout.boxes[id];
-    if (m !== 'standard') { const v = (layout.views = layout.views || {})[m] = layout.views[m] || {}; b = v[id] = v[id] || { x: cur.x, y: cur.y }; }
+    const b = ownPos(id);
     const sx = e.clientX, sy = e.clientY, ox = b.x, oy = b.y;
     const move = ev => {
       b.x = round(ox + (ev.clientX - sx) / r.width * 100); b.y = round(oy + (ev.clientY - sy) / r.height * 100);
-      el.style.left = b.x + '%'; el.style.top = b.y + '%'; el._dragged = true; drawWires();
+      el.style.left = b.x + '%'; el.style.top = b.y + '%'; el._dragged = true; drawWires(); placeSizeHandles();
     };
     const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); };
     el.addEventListener('pointermove', move); el.addEventListener('pointerup', up);
@@ -2294,10 +2303,38 @@
       h.addEventListener('pointermove', move); h.addEventListener('pointerup', up);
     });
   }
+  function placeSizeHandles() {
+    const sr = stage.getBoundingClientRect(); if (!sr.width) return;
+    for (const h of handles.querySelectorAll('.h.size')) {
+      const el = boxesEl.querySelector(`.box[data-id="${h.dataset.box}"]`); if (!el) continue;
+      const r = el.getBoundingClientRect();
+      h.style.left = ((r.right - sr.left) / sr.width * 100) + '%'; h.style.top = ((r.bottom - sr.top) / sr.height * 100) + '%';
+    }
+  }
   function buildHandles() {
     handles.innerHTML = '';
     if (!editing) return;
     const mk = (cls, p, title) => { const h = document.createElement('div'); h.className = 'h ' + cls; h.style.left = p[0] + '%'; h.style.top = p[1] + '%'; if (title) h.title = title; handles.appendChild(h); return h; };
+    // Storlekshandtag i rutans nedre högra hörn: dra för att göra rutan mindre eller större
+    for (const el of boxesEl.children) {
+      if (el.hidden) continue;
+      const id = el.dataset.id, h = mk('size', [0, 0], 'Dra för att ändra storlek på ' + (BOX[id] ? BOX[id].title : id) + ' (dubbelklicka för normal storlek)');
+      h.dataset.box = id;
+      h.addEventListener('pointerdown', e => {
+        e.preventDefault(); e.stopPropagation(); h.setPointerCapture(e.pointerId);
+        const b = ownPos(id), s0 = b.s || 1, w0 = el.getBoundingClientRect().width, sx = e.clientX, sy = e.clientY;
+        const move = ev => {
+          const dx = ev.clientX - sx, dy = (ev.clientY - sy) * 1.6, d = Math.abs(dx) > Math.abs(dy) ? dx : dy;
+          const sN = Math.round(Math.max(0.55, Math.min(1.6, s0 * (w0 + d) / w0)) * 100) / 100;
+          if (Math.abs(sN - 1) < 0.02) delete b.s; else b.s = sN;
+          el.style.setProperty('--bs', b.s || 1); placeSizeHandles(); drawWires();
+        };
+        const up = () => { h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); };
+        h.addEventListener('pointermove', move); h.addEventListener('pointerup', up);
+      });
+      h.addEventListener('dblclick', () => { const b = ownPos(id); delete b.s; el.style.setProperty('--bs', 1); placeSizeHandles(); drawWires(); });
+    }
+    requestAnimationFrame(placeSizeHandles);
     for (const [id, b] of Object.entries(layout.boxes)) {
       if (!b.anchor) continue;
       dragHandle(mk('anchor', b.anchor, 'Punkt för ' + (BOX[id] ? BOX[id].title : id)), p => { b.anchor = p; drawWires(); });
