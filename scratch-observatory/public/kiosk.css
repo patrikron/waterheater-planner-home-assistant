@@ -270,5 +270,9 @@ body.menu-icons .kmenu button{padding:0 14px}
 .kcal .kdays::after{position:sticky;display:block;bottom:0;margin-top:-46px}
 
 /* Redigera layout i kiosken (0.76.0): redigeringsraden svävar överst, menyn döljs medan man redigerar */
-body.kiosk .edit-bar{position:fixed;top:10px;left:12px;right:calc(clamp(270px,24vw,400px) + 12px);z-index:80;border-radius:12px}
+body.kiosk .edit-bar{position:fixed;top:auto;bottom:10px;left:12px;right:calc(clamp(270px,24vw,400px) + 12px);z-index:80;border-radius:12px;padding:8px 12px;flex-wrap:nowrap;cursor:grab;touch-action:none}
+/* 0.78.1: raden ligger längst ner över menyn (den täckte rutorna överst), kort text, och går att dra uppåt/nedåt */
+body.kiosk .edit-bar > span:first-child{font-size:0;flex:1;min-width:0}
+body.kiosk .edit-bar > span:first-child::before{content:'Redigerar: dra rutor och punkter, det orange hörnet ändrar storlek. Dra raden för att flytta den.';font-size:12.5px;line-height:1.3;display:block}
+body.kiosk .edit-bar .edit-actions{flex:none}
 body.kiosk.edit .kmenu,body.kiosk.edit .kmedia{opacity:.25;pointer-events:none}

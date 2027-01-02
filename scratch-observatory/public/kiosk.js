@@ -435,3 +435,16 @@
     });
   }
 })();
+
+// 0.78.1: redigeringsraden i kiosken kan dras uppåt/nedåt så att den inte täcker det man redigerar
+(function () {
+  const bar = document.getElementById('edit-bar'); if (!bar) return;
+  bar.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    e.preventDefault(); bar.setPointerCapture(e.pointerId);
+    const r = bar.getBoundingClientRect(), dy = e.clientY - r.top;
+    const move = ev => { const top = Math.max(6, Math.min(innerHeight - r.height - 6, ev.clientY - dy)); bar.style.top = top + 'px'; bar.style.bottom = 'auto'; };
+    const up = () => { bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); };
+    bar.addEventListener('pointermove', move); bar.addEventListener('pointerup', up);
+  });
+})();
