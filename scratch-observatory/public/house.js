@@ -4,7 +4,7 @@
   'use strict';
   // Temafärg från CSS-variabel (temat sätts av theme.js)
   const TC = n => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim() || '#888';
-  const VERSION = '0.78.1';
+  const VERSION = '0.78.2';
   const $ = id => document.getElementById(id);
   const stage = $('stage'), boxesEl = $('boxes'), hot = $('hot'), wires = $('wires'), handles = $('handles');
   const SVGNS = 'http://www.w3.org/2000/svg';
@@ -201,7 +201,12 @@
     } },
     vp: { title: 'Värmepump', drawer: 'heatpump', render() {
       const w = num(cfg.heatpump), inne = num(cfg.indoor);
-      return { v: w == null ? '–' : Math.round(w).toLocaleString('sv-SE'), u: 'W', s: `Inne ${nf(inne)} °C`, flow: w > 50 ? { cls: 'warm', dir: 'in', w } : null };
+      // Kapseln: läge + utblås. Utfälld/vanlig ruta: inne, läge, inställd temp och utblås (Patrik 2027-01-02)
+      const c = HPC.climate && st(HPC.climate), hm = c ? c.state : null, lage = hm ? (HVAC_L[hm] || hm) : null;
+      const set = c && hm !== 'off' && c.attributes && c.attributes.temperature != null ? num(HPC.climate, 'temperature') : null, ut = num(HPC.exhaust);
+      const ps = [lage, ut != null ? `Utblås ${nf(ut)} °C` : null].filter(Boolean).join(' · ') || `Inne ${nf(inne)} °C`;
+      return { v: w == null ? '–' : Math.round(w).toLocaleString('sv-SE'), u: 'W', s: [`Inne ${nf(inne)} °C`, lage].filter(Boolean).join(' · '),
+        s2: [set != null ? `Inställd ${nf(set)} °C` : null, ut != null ? `Utblås ${nf(ut)} °C` : null].filter(Boolean).join(' · '), ps, flow: w > 50 ? { cls: 'warm', dir: 'in', w } : null };
     } },
     ladd: { title: 'Laddbox', drawer: 'charger', render() {
       const w = num(cfg.charger), cs = st(CHC.car_state), kwh = num(CHC.session_kwh);
